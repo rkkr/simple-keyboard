@@ -35,6 +35,7 @@ public class KeyboardParams {
     /** Total height and width of the keyboard, including the paddings and keys */
     public int mOccupiedHeight;
     public int mOccupiedWidth;
+    public float mDPI;
 
     /** Base height and width of the keyboard used to calculate rows' or keys' heights and
      *  widths

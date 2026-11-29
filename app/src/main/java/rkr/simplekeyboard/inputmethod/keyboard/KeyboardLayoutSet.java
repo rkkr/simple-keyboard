@@ -103,6 +103,7 @@ public final class KeyboardLayoutSet {
         int mKeyboardThemeId;
         int mKeyboardWidth;
         int mKeyboardHeight;
+        float mDPI;
         int mKeyboardBottomOffset;
         boolean mShowMoreKeys;
         boolean mShowNumberRow;
@@ -226,9 +227,10 @@ public final class KeyboardLayoutSet {
         }
 
         public Builder setKeyboardGeometry(final int keyboardWidth, final int keyboardHeight,
-                final int keyboardBottomOffset) {
+                final float dpi, final int keyboardBottomOffset) {
             mParams.mKeyboardWidth = keyboardWidth;
             mParams.mKeyboardHeight = keyboardHeight;
+            mParams.mDPI = dpi;
             mParams.mKeyboardBottomOffset = keyboardBottomOffset;
             return this;
         }

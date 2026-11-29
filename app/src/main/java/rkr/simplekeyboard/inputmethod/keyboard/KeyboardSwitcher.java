@@ -117,9 +117,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (keyboardHeight <= 0) {
             Log.e(TAG, "getDisplayMetrics returned 0 screen size");
         }
-        final int keyboardBottomOffset = ResourceUtils.getKeyboardBottomOffset(res, settingsValues);
+        final int keyboardBottomOffset = ResourceUtils.getKeyboardBottomOffset(mLatinIME, res, settingsValues);
         builder.setKeyboardTheme(mKeyboardTheme.mThemeId);
-        builder.setKeyboardGeometry(keyboardWidth, keyboardHeight, keyboardBottomOffset);
+        final float dpi = ResourceUtils.getDisplayDensity(mLatinIME, res);
+        builder.setKeyboardGeometry(keyboardWidth, keyboardHeight, dpi, keyboardBottomOffset);
         builder.setSubtype(mRichImm.getCurrentSubtype());
         builder.setLanguageSwitchKeyEnabled(mLatinIME.shouldShowLanguageSwitchKey());
         builder.setShowSpecialChars(settingsValues.mShowSpecialChars);

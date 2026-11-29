@@ -55,6 +55,8 @@ public class Keyboard {
     /** Total width of the keyboard, including the padding and keys */
     public final int mOccupiedWidth;
 
+    public final float mDPI;
+
     /** The padding below the keyboard */
     public final float mBottomPadding;
     /** Default gap between rows */
@@ -85,6 +87,7 @@ public class Keyboard {
         mId = params.mId;
         mOccupiedHeight = params.mOccupiedHeight;
         mOccupiedWidth = params.mOccupiedWidth;
+        mDPI = params.mDPI;
         mMostCommonKeyHeight = params.mMostCommonKeyHeight;
         mMostCommonKeyWidth = params.mMostCommonKeyWidth;
         mMoreKeysTemplate = params.mMoreKeysTemplate;

@@ -41,6 +41,7 @@ import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyDrawParams;
 import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyVisualAttributes;
 import rkr.simplekeyboard.inputmethod.latin.common.Constants;
 import rkr.simplekeyboard.inputmethod.latin.settings.Settings;
+import rkr.simplekeyboard.inputmethod.latin.utils.ResourceUtils;
 import rkr.simplekeyboard.inputmethod.latin.utils.TypefaceUtils;
 
 /**
@@ -346,7 +347,7 @@ public class KeyboardView extends View {
     }
 
     // Draw key top visuals.
-    protected void onDrawKeyTopVisuals(final Key key,final Canvas canvas,
+    protected void onDrawKeyTopVisuals(final Key key, final Canvas canvas,
             final Paint paint, final KeyDrawParams params) {
         final int keyWidth = key.getWidth();
         final int keyHeight = key.getHeight();
@@ -447,16 +448,15 @@ public class KeyboardView extends View {
 
         // Draw key icon.
         if (label == null && icon != null) {
-            final int iconWidth = Math.min(icon.getIntrinsicWidth(), keyWidth);
-            final int iconHeight = icon.getIntrinsicHeight();
+            final int iconSize = (int)(mKeyboard.mDPI * 24);
             final int iconY;
             if (key.isAlignIconToBottom()) {
-                iconY = keyHeight - iconHeight;
+                iconY = keyHeight - iconSize;
             } else {
-                iconY = (keyHeight - iconHeight) / 2; // Align vertically center.
+                iconY = (keyHeight - iconSize) / 2; // Align vertically center.
             }
-            final int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
-            drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
+            final int iconX = (keyWidth - iconSize) / 2; // Align horizontally center.
+            drawIcon(canvas, icon, iconX, iconY, iconSize, iconSize);
         }
     }
 

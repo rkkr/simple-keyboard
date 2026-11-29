@@ -57,6 +57,7 @@ public final class KeyboardId {
     public final int mThemeId;
     public final int mWidth;
     public final int mHeight;
+    public final float mDPI;
     public final int mBottomOffset;
     public final int mMode;
     public final int mElementId;
@@ -74,6 +75,7 @@ public final class KeyboardId {
         mThemeId = params.mKeyboardThemeId;
         mWidth = params.mKeyboardWidth;
         mHeight = params.mKeyboardHeight;
+        mDPI = params.mDPI;
         mBottomOffset = params.mKeyboardBottomOffset;
         mMode = params.mMode;
         mElementId = elementId;

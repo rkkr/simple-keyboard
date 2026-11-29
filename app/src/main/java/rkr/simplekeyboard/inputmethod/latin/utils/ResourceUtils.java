@@ -81,16 +81,27 @@ public final class ResourceUtils {
         return clampKeyboardHeight(keyboardHeight, minKeyboardHeight, maxKeyboardHeight);
     }
 
+    public static float getDisplayDensity(final Context context, final Resources res) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            final WindowManager wm = context.getSystemService(WindowManager.class);
+            if (wm != null) {
+                return wm.getMaximumWindowMetrics().getDensity();
+            }
+        }
+
+        return  res.getDisplayMetrics().density;
+    }
+
     static int clampKeyboardHeight(final float keyboardHeight, final float minKeyboardHeight,
                                    final float maxKeyboardHeight) {
         return (int)Math.max(Math.min(keyboardHeight, maxKeyboardHeight),
                 Math.min(minKeyboardHeight, maxKeyboardHeight));
     }
 
-    public static int getKeyboardBottomOffset(final Resources res,
+    public static int getKeyboardBottomOffset(final Context context, final Resources res,
             final SettingsValues settingsValues) {
         return res.getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT
-                ? (int)(settingsValues.mBottomOffsetPortrait * res.getDisplayMetrics().density)
+                ? (int)(settingsValues.mBottomOffsetPortrait * getDisplayDensity(context, res))
                 : 0;
     }
 
