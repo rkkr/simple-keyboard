@@ -66,7 +66,17 @@ public final class ResourceUtils {
             widthPixels = dm.widthPixels;
         }
 
-        final float keyboardHeight = res.getDimension(R.dimen.config_default_keyboard_height);
+        // config_default_keyboard_height is defined in dp. Convert it with the same density
+        // source as everything else instead of the Resources density.
+        final TypedValue heightValue = new TypedValue();
+        res.getValue(R.dimen.config_default_keyboard_height, heightValue, true);
+        final float keyboardHeight = TypedValue.complexToFloat(heightValue.data)
+                * getDisplayDensity(context, res);
+        if (heightPixels <= 0 || widthPixels <= 0) {
+            // No usable screen size to clamp against, clamping would result in 0 height.
+            return (int)keyboardHeight;
+        }
+
         final float maxKeyboardHeight = res.getFraction(
                 R.fraction.config_max_keyboard_height, heightPixels, heightPixels);
         float minKeyboardHeight = res.getFraction(
@@ -85,11 +95,14 @@ public final class ResourceUtils {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             final WindowManager wm = context.getSystemService(WindowManager.class);
             if (wm != null) {
-                return wm.getMaximumWindowMetrics().getDensity();
+                final float density = wm.getMaximumWindowMetrics().getDensity();
+                if (density > 0) {
+                    return density;
+                }
             }
         }
 
-        return  res.getDisplayMetrics().density;
+        return res.getDisplayMetrics().density;
     }
 
     static int clampKeyboardHeight(final float keyboardHeight, final float minKeyboardHeight,

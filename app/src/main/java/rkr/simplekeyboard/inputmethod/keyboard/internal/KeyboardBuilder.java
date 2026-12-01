@@ -253,7 +253,7 @@ public class KeyboardBuilder<KP extends KeyboardParams> {
                     height, height, 0);
             params.mOccupiedHeight = height + bonusHeight + bottomOffset;
             params.mOccupiedWidth = width;
-            params.mDPI = ResourceUtils.getDisplayDensity(mContext, mResources);
+            params.mDPI = params.mId.mDPI;
             params.mTopPadding = ResourceUtils.getDimensionOrFraction(keyboardAttr,
                     R.styleable.Keyboard_keyboardTopPadding, height, 0);
             params.mBottomPadding = ResourceUtils.getDimensionOrFraction(keyboardAttr,

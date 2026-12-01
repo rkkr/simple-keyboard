@@ -19,7 +19,6 @@
 
 package rkr.simplekeyboard.inputmethod.keyboard;
 
-import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -68,6 +67,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
     // Parameters for pointer handling.
     private static PointerTrackerParams sParams;
+    private static final float POINTER_STEP_DP = 10.0f;
 
     private static final ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
@@ -83,9 +83,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
     private KeyDetector mKeyDetector = new KeyDetector();
     private Keyboard mKeyboard;
 
-    // The position and time at which first down event occurred.
-    private int[] mDownCoordinates = CoordinateUtils.newInstance();
-
     // The current key where this pointer is.
     private Key mCurrentKey = null;
     // The position where the current key was recognized for the first time.
@@ -96,7 +93,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
     private int mLastX;
     private int mLastY;
     private int mStartX;
-    //private int mStartY;
     private long mStartTime;
     private boolean mCursorMoved = false;
 
@@ -125,9 +121,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
     public static void init(final TypedArray mainKeyboardViewAttr, final TimerProxy timerProxy,
             final DrawingProxy drawingProxy) {
         sParams = new PointerTrackerParams(mainKeyboardViewAttr);
-
-        final Resources res = mainKeyboardViewAttr.getResources();
-
         sTimerProxy = timerProxy;
         sDrawingProxy = drawingProxy;
     }
@@ -278,10 +271,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
         mKeyboard = keyboard;
         // Mark that keyboard layout has been changed.
         mKeyboardLayoutHasBeenChanged = true;
-        final int keyPaddedWidth = mKeyboard.mMostCommonKeyWidth
-                + Math.round(mKeyboard.mHorizontalGap);
-        final int keyPaddedHeight = mKeyboard.mMostCommonKeyHeight
-                + Math.round(mKeyboard.mVerticalGap);
     }
 
     @Override
@@ -373,22 +362,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
     }
 
     private Key onDownKey(final int x, final int y) {
-        CoordinateUtils.set(mDownCoordinates, x, y);
-        return onMoveToNewKey(onMoveKeyInternal(x, y), x, y);
+        return onMoveToNewKey(onMoveKey(x, y), x, y);
     }
 
     private static int getDistance(final int x1, final int y1, final int x2, final int y2) {
         return (int)Math.hypot(x1 - x2, y1 - y2);
     }
 
-    private Key onMoveKeyInternal(final int x, final int y) {
+    private Key onMoveKey(final int x, final int y) {
         mLastX = x;
         mLastY = y;
         return mKeyDetector.detectHitKey(x, y);
-    }
-
-    private Key onMoveKey(final int x, final int y) {
-        return onMoveKeyInternal(x, y);
     }
 
     private Key onMoveToNewKey(final Key newKey, final int x, final int y) {
@@ -506,7 +490,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
             startLongPressTimer(key);
             setPressedKeyGraphics(key);
             mStartX = x;
-            //mStartY = y;
             mStartTime = System.currentTimeMillis();
         }
     }
@@ -604,12 +587,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
         }
     }
 
+    private int getPointerStep() {
+        return Math.max(1, (int)(mKeyboard.mDPI * POINTER_STEP_DP));
+    }
+
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
         final Key oldKey = mCurrentKey;
-        final int pointerStep = (int)(mKeyboard.mDPI * 10);
 
         if (oldKey != null && oldKey.getCode() == Constants.CODE_SPACE && Settings.getInstance().getCurrent().mSpaceSwipeEnabled) {
             //Pointer slider
+            final int pointerStep = getPointerStep();
             int steps = (x - mStartX) / pointerStep;
             final int swipeIgnoreTime = Settings.getInstance().getCurrent().mKeyLongpressTimeout / MULTIPLIER_FOR_LONG_PRESS_TIMEOUT_IN_SLIDING_INPUT;
             if (steps != 0 && mStartTime + swipeIgnoreTime < System.currentTimeMillis()) {
@@ -622,6 +609,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
         if (oldKey != null && oldKey.getCode() == Constants.CODE_DELETE && Settings.getInstance().getCurrent().mDeleteSwipeEnabled) {
             //Delete slider
+            final int pointerStep = getPointerStep();
             int steps = (x - mStartX) / pointerStep;
             if (steps != 0) {
                 sTimerProxy.cancelKeyTimersOf(this);
@@ -817,7 +805,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
             }
             return true;
         }
-        return !mIsAllowedDraggingFinger;
+        return false;
     }
 
     private void startLongPressTimer(final Key key) {
