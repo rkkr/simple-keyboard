@@ -78,7 +78,6 @@ public final class MoreKeysKeyboard extends Keyboard {
         public void setParameters(final int numKeys, final int numColumn,
                                   final float keyPaddedWidth, final float rowHeight,
                                   final float coordXInParent, final int parentKeyboardWidth,
-                                  final float parentKeyboardDPI,
                                   final boolean isMoreKeysFixedColumn,
                                   final boolean isMoreKeysFixedOrder) {
             // Add the horizontal padding because there is no horizontal gap on the outside edge,
@@ -164,7 +163,6 @@ public final class MoreKeysKeyboard extends Keyboard {
             mBaseHeight = mNumRows * mDefaultRowHeight;
             // Need to subtract the bottom row's gutter only.
             mOccupiedHeight = Math.round(mBaseHeight + mTopPadding + mBottomPadding - mVerticalGap);
-            mDPI = parentKeyboardDPI;
 
             // The proximity grid size can be reduced because the more keys keyboard is probably
             // smaller and doesn't need extra precision from smaller cells.
@@ -367,7 +365,6 @@ public final class MoreKeysKeyboard extends Keyboard {
             final MoreKeySpec[] moreKeys = key.getMoreKeys();
             mParams.setParameters(moreKeys.length, key.getMoreKeysColumnNumber(), keyPaddedWidth,
                     rowHeight, key.getX() + key.getWidth() / 2f, keyboard.mId.mWidth,
-                    keyboard.mId.mDPI,
                     key.isMoreKeysFixedColumn(), key.isMoreKeysFixedOrder());
         }
 

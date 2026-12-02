@@ -95,6 +95,8 @@ public class KeyboardView extends View {
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
+    // All key icon drawables are 24dp high.
+    private static final float ICON_HEIGHT_DP = 24.0f;
 
     // Main keyboard
     // TODO: Consider having a dummy keyboard object to make this @NonNull
@@ -447,15 +449,21 @@ public class KeyboardView extends View {
 
         // Draw key icon.
         if (label == null && icon != null) {
-            final int iconSize = (int)(mKeyboard.mDPI * 24);
+            final int iconHeight = (int)(keyboard.mDPI * ICON_HEIGHT_DP);
+            final int intrinsicWidth = icon.getIntrinsicWidth();
+            final int intrinsicHeight = icon.getIntrinsicHeight();
+            final int scaledWidth = (intrinsicWidth > 0 && intrinsicHeight > 0)
+                    ? Math.round((float)iconHeight * intrinsicWidth / intrinsicHeight)
+                    : iconHeight;
+            final int iconWidth = Math.min(scaledWidth, keyWidth);
             final int iconY;
             if (key.isAlignIconToBottom()) {
-                iconY = keyHeight - iconSize;
+                iconY = keyHeight - iconHeight;
             } else {
-                iconY = (keyHeight - iconSize) / 2; // Align vertically center.
+                iconY = (keyHeight - iconHeight) / 2; // Align vertically center.
             }
-            final int iconX = (keyWidth - iconSize) / 2; // Align horizontally center.
-            drawIcon(canvas, icon, iconX, iconY, iconSize, iconSize);
+            final int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
+            drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
         }
     }
 

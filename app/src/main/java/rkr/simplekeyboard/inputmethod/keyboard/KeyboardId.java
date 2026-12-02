@@ -96,6 +96,7 @@ public final class KeyboardId {
                 id.mMode,
                 id.mWidth,
                 id.mHeight,
+                id.mDPI,
                 id.mBottomOffset,
                 id.passwordInput(),
                 id.mClobberSettingsKey,
@@ -119,6 +120,7 @@ public final class KeyboardId {
                 && other.mMode == mMode
                 && other.mWidth == mWidth
                 && other.mHeight == mHeight
+                && Float.compare(other.mDPI, mDPI) == 0
                 && other.mBottomOffset == mBottomOffset
                 && other.passwordInput() == passwordInput()
                 && other.mClobberSettingsKey == mClobberSettingsKey
@@ -182,11 +184,11 @@ public final class KeyboardId {
 
     @Override
     public String toString() {
-        return String.format(Locale.ROOT, "[%s %s:%s %dx%d +%d %s %s%s%s%s%s%s %s]",
+        return String.format(Locale.ROOT, "[%s %s:%s %dx%d @%.2f +%d %s %s%s%s%s%s%s %s]",
                 elementIdToName(mElementId),
                 mSubtype.getLocale(),
                 mSubtype.getKeyboardLayoutSet(),
-                mWidth, mHeight, mBottomOffset,
+                mWidth, mHeight, mDPI, mBottomOffset,
                 modeName(mMode),
                 actionName(imeAction()),
                 (navigateNext() ? " navigateNext" : ""),
