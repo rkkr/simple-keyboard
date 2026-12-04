@@ -449,7 +449,7 @@ public class KeyboardView extends View {
         if (label == null && icon != null) {
             int iconHeight = icon.getIntrinsicHeight();
             int iconWidth = icon.getIntrinsicWidth();
-            // Max 50% of height and max 80% of width
+            // Max 50% of height and max 70% of width
             final float scale = Math.min(0.5f * keyHeight / iconHeight, 0.7f * keyWidth / iconWidth);
             iconHeight = Math.round(iconHeight * scale);
             iconWidth = Math.round(iconWidth * scale);
