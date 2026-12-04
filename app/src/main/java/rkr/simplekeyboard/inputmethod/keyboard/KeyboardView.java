@@ -346,7 +346,7 @@ public class KeyboardView extends View {
     }
 
     // Draw key top visuals.
-    protected void onDrawKeyTopVisuals(final Key key,final Canvas canvas,
+    protected void onDrawKeyTopVisuals(final Key key, final Canvas canvas,
             final Paint paint, final KeyDrawParams params) {
         final int keyWidth = key.getWidth();
         final int keyHeight = key.getHeight();
