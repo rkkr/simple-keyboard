@@ -104,7 +104,6 @@ public final class KeyboardIconsSet {
             final int attrId = ATTR_ID_TO_ICON_ID.keyAt(index);
             try {
                 final Drawable icon = resources.getDrawable(attrId, theme);
-                setDefaultBounds(icon);
                 final Integer iconId = ATTR_ID_TO_ICON_ID.get(attrId);
                 mIcons[iconId] = icon;
             } catch (Resources.NotFoundException e) {
@@ -136,11 +135,5 @@ public final class KeyboardIconsSet {
             return mIcons[iconId];
         }
         throw new RuntimeException("unknown icon id: " + getIconName(iconId));
-    }
-
-    private static void setDefaultBounds(final Drawable icon)  {
-        if (icon != null) {
-            icon.setBounds(0, 0, icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
-        }
     }
 }
