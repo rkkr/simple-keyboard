@@ -106,7 +106,7 @@
     <string name="button_default">Default</string>
 
     <string translatable="false" name="abbreviation_unit_percent"><xliff:g id="PERCENTS">%s</xliff:g>%%</string>
-    <string translatable="false" name="abbreviation_unit_px"><xliff:g id="DENSITY_INDEPENDENT_PIXELS">%d</xliff:g> px</string>
+    <string translatable="false" name="abbreviation_unit_px"><xliff:g id="PIXELS">%d</xliff:g> px</string>
 
     <string name="prefs_keyboard_height_settings">Keyboard height</string>
     <string name="prefs_bottom_offset_portrait_settings">Bottom offset</string>
