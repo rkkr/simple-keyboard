@@ -19,8 +19,8 @@
 
 package rkr.simplekeyboard.inputmethod.keyboard;
 
-import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
 
@@ -68,7 +68,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
     // Parameters for pointer handling.
     private static PointerTrackerParams sParams;
-    private static int sPointerStep = (int)(10.0 * Resources.getSystem().getDisplayMetrics().density);
+    private static final int sPointerStep = 10;
 
     private static final ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
@@ -593,11 +593,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
         if (oldKey != null && oldKey.getCode() == Constants.CODE_SPACE && Settings.getInstance().getCurrent().mSpaceSwipeEnabled) {
             //Pointer slider
-            int steps = (x - mStartX) / sPointerStep;
+            final int pointerStep = Settings.getInstance().getCurrent().mDensityDpi * sPointerStep / DisplayMetrics.DENSITY_DEFAULT;
+            int steps = (x - mStartX) / pointerStep;
             final int swipeIgnoreTime = Settings.getInstance().getCurrent().mKeyLongpressTimeout / MULTIPLIER_FOR_LONG_PRESS_TIMEOUT_IN_SLIDING_INPUT;
             if (steps != 0 && mStartTime + swipeIgnoreTime < System.currentTimeMillis()) {
                 mCursorMoved = true;
-                mStartX += steps * sPointerStep;
+                mStartX += steps * pointerStep;
                 sListener.onMoveCursorPointer(steps);
             }
             return;
@@ -605,11 +606,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
         if (oldKey != null && oldKey.getCode() == Constants.CODE_DELETE && Settings.getInstance().getCurrent().mDeleteSwipeEnabled) {
             //Delete slider
-            int steps = (x - mStartX) / sPointerStep;
+            final int pointerStep = Settings.getInstance().getCurrent().mDensityDpi * sPointerStep / DisplayMetrics.DENSITY_DEFAULT;
+            int steps = (x - mStartX) / pointerStep;
             if (steps != 0) {
                 sTimerProxy.cancelKeyTimersOf(this);
                 mCursorMoved = true;
-                mStartX += steps * sPointerStep;
+                mStartX += steps * pointerStep;
                 sListener.onMoveDeletePointer(steps);
             }
             return;
