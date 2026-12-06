@@ -447,8 +447,12 @@ public class KeyboardView extends View {
 
         // Draw key icon.
         if (label == null && icon != null) {
-            final int iconWidth = Math.min(icon.getIntrinsicWidth(), keyWidth);
-            final int iconHeight = icon.getIntrinsicHeight();
+            int iconHeight = icon.getIntrinsicHeight();
+            int iconWidth = icon.getIntrinsicWidth();
+            // Max 50% of height and max 70% of width
+            final float scale = Math.min(0.5f * keyHeight / iconHeight, 0.7f * keyWidth / iconWidth);
+            iconHeight = Math.round(iconHeight * scale);
+            iconWidth = Math.round(iconWidth * scale);
             final int iconY;
             if (key.isAlignIconToBottom()) {
                 iconY = keyHeight - iconHeight;
