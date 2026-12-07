@@ -25,6 +25,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -37,6 +38,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import rkr.simplekeyboard.inputmethod.R;
@@ -68,9 +70,14 @@ public class FontScalingTest extends InstrumentationTestCase {
     }
 
     private Context createThemedContext(final float fontScale) {
+        return createThemedContext(fontScale, Configuration.ORIENTATION_PORTRAIT);
+    }
+
+    private Context createThemedContext(final float fontScale, final int orientation) {
         final Configuration config = new Configuration(
                 mTargetContext.getResources().getConfiguration());
         config.fontScale = fontScale;
+        config.orientation = orientation;
         final Context scaledContext = mTargetContext.createConfigurationContext(config);
         return new ContextThemeWrapper(scaledContext, R.style.KeyboardTheme_LXX_Light);
     }
@@ -469,6 +476,321 @@ public class FontScalingTest extends InstrumentationTestCase {
                         TypefaceUtils.getReferenceCharHeight(referencePaint), 0.0f);
             }
         });
+    }
+
+    public void testPrimaryAndHintRenderedBoundsNeverOverlapAcrossLayoutsScalesHeightsAndOrientations()
+            throws Throwable {
+        runTestOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                final float[] fontScales = { 0.85f, 1.0f, 1.3f, 1.5f, 1.8f, 2.0f };
+                final float[] heightScales = { 0.65f, 1.0f, 1.45f };
+                final int[] orientations = {
+                        Configuration.ORIENTATION_PORTRAIT,
+                        Configuration.ORIENTATION_LANDSCAPE,
+                };
+
+                int totalCheckedHintKeys = 0;
+                for (final int orientation : orientations) {
+                    final boolean isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE;
+                    final int keyboardWidth = isLandscape ? 2400 : 1080;
+
+                    for (final float fontScale : fontScales) {
+                        final Context ctx = createThemedContext(fontScale, orientation);
+                        final int defaultHeight = ctx.getResources()
+                                .getDimensionPixelSize(R.dimen.config_default_keyboard_height);
+                        final MainKeyboardView view = new MainKeyboardView(ctx, null);
+
+                        for (final float heightScale : heightScales) {
+                            final int keyboardHeight = Math.round(defaultHeight * heightScale);
+                            final Keyboard[] keyboards = {
+                                    buildKeyboard(ctx, "en_US", "qwerty", InputType.TYPE_CLASS_TEXT,
+                                            KeyboardId.ELEMENT_ALPHABET, keyboardWidth,
+                                            keyboardHeight, true, false),
+                                    buildKeyboard(ctx, "en_US", "qwerty", InputType.TYPE_CLASS_TEXT,
+                                            KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED,
+                                            keyboardWidth, keyboardHeight, true, true),
+                                    buildKeyboard(ctx, "th", "thai", InputType.TYPE_CLASS_TEXT,
+                                            KeyboardId.ELEMENT_ALPHABET, keyboardWidth,
+                                            keyboardHeight, true, false),
+                                    buildKeyboard(ctx, "th", "thai", InputType.TYPE_CLASS_TEXT,
+                                            KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED,
+                                            keyboardWidth, keyboardHeight, true, false),
+                                    buildKeyboard(ctx, "en_US", "qwerty",
+                                            InputType.TYPE_CLASS_PHONE, KeyboardId.ELEMENT_PHONE,
+                                            keyboardWidth, keyboardHeight, false, false),
+                            };
+
+                            for (final Keyboard keyboard : keyboards) {
+                                view.setKeyboard(keyboard);
+                                totalCheckedHintKeys += assertAllKeysRenderWithoutCollision(
+                                        ctx, view, keyboard, orientation, fontScale, heightScale);
+                            }
+                        }
+                    }
+                }
+                assertTrue("Expected to validate hundreds of keys with primary and hint labels",
+                        totalCheckedHintKeys > 500);
+            }
+        });
+    }
+
+    public void testPrimaryLabelIsPrioritizedAndHintReducesOnlyWhenNecessary() throws Throwable {
+        runTestOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                // Portrait 2.0x: primary label must keep the same size regardless of hint presence.
+                final Context portraitCtx = createThemedContext(
+                        2.0f, Configuration.ORIENTATION_PORTRAIT);
+                final int portraitHeight = portraitCtx.getResources()
+                        .getDimensionPixelSize(R.dimen.config_default_keyboard_height);
+                final Keyboard portraitWithHints = buildKeyboard(portraitCtx, "en_US", "qwerty",
+                        InputType.TYPE_CLASS_TEXT, KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED,
+                        1080, portraitHeight, true, false);
+                final Keyboard portraitNoHints = buildKeyboard(portraitCtx, "en_US", "qwerty",
+                        InputType.TYPE_CLASS_TEXT, KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED,
+                        1080, portraitHeight, false, true);
+
+                final MainKeyboardView portraitView = new MainKeyboardView(portraitCtx, null);
+                portraitView.setKeyboard(portraitWithHints);
+                final Key keyWWithHint = findKeyByLabel(portraitWithHints, "W");
+                assertNotNull(keyWWithHint);
+                assertNotNull(keyWWithHint.getHintLabel());
+                final List<DrawnText> withHintDraws = recordKeyDraws(
+                        portraitCtx, portraitView, keyWWithHint);
+                assertEquals(2, withHintDraws.size());
+                assertFalse("Primary 'W' and hint must not overlap",
+                        RectF.intersects(withHintDraws.get(0).bounds, withHintDraws.get(1).bounds));
+
+                portraitView.setKeyboard(portraitNoHints);
+                final Key keyWWithoutHint = findKeyByLabel(portraitNoHints, "W");
+                assertNotNull(keyWWithoutHint);
+                assertNull(keyWWithoutHint.getHintLabel());
+                final List<DrawnText> withoutHintDraws = recordKeyDraws(
+                        portraitCtx, portraitView, keyWWithoutHint);
+                assertEquals(1, withoutHintDraws.size());
+                assertEquals("Primary label size must not be reduced to accommodate hint",
+                        withoutHintDraws.get(0).textSize, withHintDraws.get(0).textSize, 0.01f);
+
+                // Landscape 2.0x: ample horizontal space, so hint must keep full scaled size.
+                final Context landCtx = createThemedContext(
+                        2.0f, Configuration.ORIENTATION_LANDSCAPE);
+                final int landHeight = landCtx.getResources()
+                        .getDimensionPixelSize(R.dimen.config_default_keyboard_height);
+                final Keyboard landKeyboard = buildKeyboard(landCtx, "en_US", "qwerty",
+                        InputType.TYPE_CLASS_TEXT, KeyboardId.ELEMENT_ALPHABET,
+                        2400, landHeight, true, false);
+                final MainKeyboardView landView = new MainKeyboardView(landCtx, null);
+                landView.setKeyboard(landKeyboard);
+                final Key landQ = findKeyByLabel(landKeyboard, "q");
+                assertNotNull(landQ);
+                assertEquals("1", landQ.getHintLabel());
+                final KeyDrawParams landParams = landView.getKeyDrawParams()
+                        .mayCloneAndUpdateParams(landQ.getHeight(), landQ.getVisualAttributes(),
+                                landCtx.getResources());
+                final List<DrawnText> landDraws = recordKeyDraws(landCtx, landView, landQ);
+                assertEquals(2, landDraws.size());
+                assertEquals("Hint should not shrink when key has ample space",
+                        (float) landQ.selectHintTextSize(landParams), landDraws.get(1).textSize,
+                        0.01f);
+                assertFalse(RectF.intersects(landDraws.get(0).bounds, landDraws.get(1).bounds));
+            }
+        });
+    }
+
+    public void testIconScalingPreservedAcrossFontScales() throws Throwable {
+        runTestOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                final Context ctx100 = createThemedContext(1.0f);
+                final Context ctx200 = createThemedContext(2.0f);
+                final Keyboard kbd100 = buildKeyboard(ctx100, "en_US", "qwerty",
+                        InputType.TYPE_CLASS_TEXT, KeyboardId.ELEMENT_ALPHABET,
+                        TEST_KEYBOARD_WIDTH, TEST_KEYBOARD_HEIGHT, false, false);
+                final Keyboard kbd200 = buildKeyboard(ctx200, "en_US", "qwerty",
+                        InputType.TYPE_CLASS_TEXT, KeyboardId.ELEMENT_ALPHABET,
+                        TEST_KEYBOARD_WIDTH, TEST_KEYBOARD_HEIGHT, false, false);
+
+                final Key delete100 = kbd100.getKey(Constants.CODE_DELETE);
+                final Key delete200 = kbd200.getKey(Constants.CODE_DELETE);
+                assertNotNull(delete100);
+                assertNotNull(delete200);
+
+                final MainKeyboardView view100 = new MainKeyboardView(ctx100, null);
+                view100.setKeyboard(kbd100);
+                final MainKeyboardView view200 = new MainKeyboardView(ctx200, null);
+                view200.setKeyboard(kbd200);
+
+                final Drawable icon100 = delete100.getIcon(
+                        kbd100.mIconsSet, Constants.Color.ALPHA_OPAQUE);
+                final Drawable icon200 = delete200.getIcon(
+                        kbd200.mIconsSet, Constants.Color.ALPHA_OPAQUE);
+                assertNotNull(icon100);
+                assertNotNull(icon200);
+
+                recordKeyDraws(ctx100, view100, delete100);
+                final Rect bounds100 = new Rect(icon100.getBounds());
+                recordKeyDraws(ctx200, view200, delete200);
+                final Rect bounds200 = new Rect(icon200.getBounds());
+
+                assertTrue(bounds100.width() > 0 && bounds100.height() > 0);
+                assertEquals("Icon bounds must remain invariant across font scales",
+                        bounds100, bounds200);
+            }
+        });
+    }
+
+    private static Key findKeyByLabel(final Keyboard keyboard, final String targetLabel) {
+        for (final Key key : keyboard.getSortedKeys()) {
+            if (targetLabel.equals(key.getLabel())) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    private static int assertAllKeysRenderWithoutCollision(final Context ctx,
+            final KeyboardView view, final Keyboard keyboard, final int orientation,
+            final float fontScale, final float heightScale) {
+        int checkedHintKeys = 0;
+        final String configDesc = "orientation=" + orientation
+                + " fontScale=" + fontScale
+                + " heightScale=" + heightScale
+                + " locale=" + keyboard.mId.mSubtype.getLocale()
+                + " element=" + keyboard.mId.mElementId;
+        for (final Key key : keyboard.getSortedKeys()) {
+            if (key.isSpacer()) {
+                continue;
+            }
+            final List<DrawnText> draws = recordKeyDraws(ctx, view, key);
+            final String label = key.getLabel();
+            final String hint = key.getHintLabel();
+            final float tol = 1.5f;
+
+            DrawnText primaryDraw = null;
+            DrawnText hintDraw = null;
+            if (label != null) {
+                assertFalse("Expected primary label draw for " + label + " (" + configDesc + ")",
+                        draws.isEmpty());
+                primaryDraw = draws.get(0);
+                assertEquals(label, primaryDraw.text);
+                if (!primaryDraw.bounds.isEmpty()) {
+                    assertTrue("Primary label clipped left on '" + label + "': "
+                                    + primaryDraw.bounds + " keyW=" + key.getWidth()
+                                    + " (" + configDesc + ")",
+                            primaryDraw.bounds.left >= -tol);
+                    assertTrue("Primary label clipped right on '" + label + "': "
+                                    + primaryDraw.bounds + " keyW=" + key.getWidth()
+                                    + " (" + configDesc + ")",
+                            primaryDraw.bounds.right <= key.getWidth() + tol);
+                    assertTrue("Primary label clipped top on '" + label + "': "
+                                    + primaryDraw.bounds + " keyH=" + key.getHeight()
+                                    + " (" + configDesc + ")",
+                            primaryDraw.bounds.top >= -tol);
+                    assertTrue("Primary label clipped bottom on '" + label + "': "
+                                    + primaryDraw.bounds + " keyH=" + key.getHeight()
+                                    + " (" + configDesc + ")",
+                            primaryDraw.bounds.bottom <= key.getHeight() + tol);
+                }
+            }
+
+            if (hint != null) {
+                final int expectedHintIndex = (label != null) ? 1 : 0;
+                assertTrue("Expected secondary hint '" + hint + "' to be drawn for key '"
+                                + label + "' (" + configDesc + ")",
+                        draws.size() > expectedHintIndex);
+                hintDraw = draws.get(expectedHintIndex);
+                assertEquals(hint, hintDraw.text);
+                if (!hintDraw.bounds.isEmpty()) {
+                    assertTrue("Hint clipped left on '" + label + "'/'" + hint + "': "
+                                    + hintDraw.bounds + " keyW=" + key.getWidth()
+                                    + " (" + configDesc + ")",
+                            hintDraw.bounds.left >= -tol);
+                    assertTrue("Hint clipped right on '" + label + "'/'" + hint + "': "
+                                    + hintDraw.bounds + " keyW=" + key.getWidth()
+                                    + " (" + configDesc + ")",
+                            hintDraw.bounds.right <= key.getWidth() + tol);
+                    assertTrue("Hint clipped top on '" + label + "'/'" + hint + "': "
+                                    + hintDraw.bounds + " keyH=" + key.getHeight()
+                                    + " (" + configDesc + ")",
+                            hintDraw.bounds.top >= -tol);
+                    assertTrue("Hint clipped bottom on '" + label + "'/'" + hint + "': "
+                                    + hintDraw.bounds + " keyH=" + key.getHeight()
+                                    + " (" + configDesc + ")",
+                            hintDraw.bounds.bottom <= key.getHeight() + tol);
+                }
+            }
+
+            if (primaryDraw != null && hintDraw != null
+                    && !primaryDraw.bounds.isEmpty() && !hintDraw.bounds.isEmpty()) {
+                checkedHintKeys++;
+                assertFalse("Primary '" + label + "' " + primaryDraw.bounds
+                                + " collided with hint '" + hint + "' " + hintDraw.bounds
+                                + " on key " + key.getWidth() + "x" + key.getHeight()
+                                + " (" + configDesc + ")",
+                        RectF.intersects(primaryDraw.bounds, hintDraw.bounds));
+            }
+        }
+        return checkedHintKeys;
+    }
+
+    private static List<DrawnText> recordKeyDraws(final Context ctx, final KeyboardView view,
+            final Key key) {
+        final KeyDrawParams params = view.getKeyDrawParams().mayCloneAndUpdateParams(
+                key.getHeight(), key.getVisualAttributes(), ctx.getResources());
+        params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
+        final Paint paint = new Paint();
+        paint.setAntiAlias(true);
+        final Bitmap bitmap = Bitmap.createBitmap(
+                Math.max(1, key.getWidth()), Math.max(1, key.getHeight()), Bitmap.Config.ARGB_8888);
+        final RecordingCanvas canvas = new RecordingCanvas(bitmap);
+        try {
+            view.onDrawKeyTopVisuals(key, canvas, paint, params);
+        } finally {
+            bitmap.recycle();
+        }
+        return canvas.mDraws;
+    }
+
+    private static final class DrawnText {
+        final String text;
+        final float textSize;
+        final RectF bounds;
+
+        DrawnText(final String text, final float textSize, final RectF bounds) {
+            this.text = text;
+            this.textSize = textSize;
+            this.bounds = bounds;
+        }
+    }
+
+    private static final class RecordingCanvas extends Canvas {
+        final List<DrawnText> mDraws = new ArrayList<>();
+        private final Rect mTmpBounds = new Rect();
+
+        RecordingCanvas(final Bitmap bitmap) {
+            super(bitmap);
+        }
+
+        @Override
+        public void drawText(final String text, final int start, final int end,
+                final float x, final float y, final Paint paint) {
+            final String slice = text.substring(start, end);
+            paint.getTextBounds(slice, 0, slice.length(), mTmpBounds);
+            final float originX;
+            final Paint.Align align = paint.getTextAlign();
+            if (align == Paint.Align.CENTER) {
+                originX = x - paint.measureText(slice) * 0.5f;
+            } else if (align == Paint.Align.RIGHT) {
+                originX = x - paint.measureText(slice);
+            } else {
+                originX = x;
+            }
+            mDraws.add(new DrawnText(slice, paint.getTextSize(), new RectF(
+                    originX + mTmpBounds.left, y + mTmpBounds.top,
+                    originX + mTmpBounds.right, y + mTmpBounds.bottom)));
+            super.drawText(text, start, end, x, y, paint);
+        }
     }
 
     private static void measureLayoutAndDraw(final View view) {

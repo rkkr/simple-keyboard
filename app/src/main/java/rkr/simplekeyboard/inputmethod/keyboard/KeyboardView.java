@@ -30,6 +30,7 @@ import android.graphics.Paint;
 import android.graphics.Paint.Align;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -97,6 +98,8 @@ public class KeyboardView extends View {
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
+    private static final int MAX_HINT_FIT_ATTEMPTS = 8;
+    private static final float BOUNDS_EPSILON = 0.01f;
 
     // Main keyboard
     // TODO: Consider having a dummy keyboard object to make this @NonNull
@@ -116,6 +119,9 @@ public class KeyboardView extends View {
     private final Canvas mOffscreenCanvas = new Canvas();
     private final Paint mPaint = new Paint();
     private final Paint.FontMetrics mFontMetrics = new Paint.FontMetrics();
+    private final Rect mTextBounds = new Rect();
+    private final RectF mPrimaryLabelBounds = new RectF();
+    private final RectF mHintLabelBounds = new RectF();
 
     public KeyboardView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.keyboardViewStyle);
@@ -381,44 +387,74 @@ public class KeyboardView extends View {
                 : key.getIcon(keyboard.mIconsSet, params.mAnimAlpha);
         float labelX = centerX;
         float labelBaseline = centerY;
-        float labelRight = centerX;
+        boolean hasPrimaryBounds = false;
         final String label = key.getLabel();
         if (label != null) {
             paint.setTypeface(key.selectTypeface(params));
             paint.setTextSize(key.selectTextSize(params));
             final float maxLabelWidth = keyWidth * MAX_LABEL_RATIO;
-            final float labelWidth = TypefaceUtils.getStringWidth(label, paint);
-            float labelScaleX = 1.0f;
-            if (maxLabelWidth > 0.0f && labelWidth > maxLabelWidth) {
-                final float ratio = maxLabelWidth / labelWidth;
-                if (key.needsAutoXScale() && !key.needsAutoScale()) {
-                    labelScaleX = ratio;
-                } else {
-                    paint.setTextSize(paint.getTextSize() * ratio);
-                }
+            final boolean autoXScaleOnly = key.needsAutoXScale() && !key.needsAutoScale();
+            final float initialLabelWidth = TypefaceUtils.getStringWidth(label, paint);
+            if (!autoXScaleOnly && maxLabelWidth > 0.0f && initialLabelWidth > maxLabelWidth) {
+                paint.setTextSize(paint.getTextSize() * (maxLabelWidth / initialLabelWidth));
             }
-            final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-            final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+            float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
 
             // Vertical label text alignment.
             labelBaseline = centerY + labelCharHeight / 2.0f;
+            paint.getTextBounds(label, 0, label.length(), mTextBounds);
+            final float labelTop = labelBaseline + mTextBounds.top;
+            final float labelBottom = labelBaseline + mTextBounds.bottom;
+            if (keyHeight > 0 && (labelTop < 0.0f || labelBottom > keyHeight)) {
+                float vScale = 1.0f;
+                if (labelTop < 0.0f && centerY > labelTop) {
+                    vScale = Math.min(vScale, centerY / (centerY - labelTop));
+                }
+                if (labelBottom > keyHeight && labelBottom > centerY) {
+                    vScale = Math.min(vScale, (keyHeight - centerY) / (labelBottom - centerY));
+                }
+                if (vScale < 1.0f && vScale > 0.0f) {
+                    paint.setTextSize(paint.getTextSize() * vScale);
+                    labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                    labelBaseline = centerY + labelCharHeight / 2.0f;
+                }
+            }
 
-            // Horizontal label text alignment
-            final float drawnLabelWidth = Math.min(labelWidth, maxLabelWidth);
+            final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+
+            // Horizontal label text alignment.
             if (key.isAlignLabelOffCenter()) {
                 // The label is placed off center of the key. Used mainly on "phone number" layout.
                 final float minLabelX = (keyWidth - maxLabelWidth) * 0.5f;
                 labelX = Math.max(minLabelX,
                         centerX + params.mLabelOffCenterRatio * labelCharWidth);
                 paint.setTextAlign(Align.LEFT);
-                labelRight = labelX + drawnLabelWidth;
             } else {
                 labelX = centerX;
                 paint.setTextAlign(Align.CENTER);
-                labelRight = labelX + drawnLabelWidth * 0.5f;
             }
-            if (labelScaleX != 1.0f) {
-                paint.setTextScaleX(labelScaleX);
+            if (autoXScaleOnly && maxLabelWidth > 0.0f) {
+                final float labelWidth = TypefaceUtils.getStringWidth(label, paint);
+                if (labelWidth > maxLabelWidth) {
+                    paint.setTextScaleX(maxLabelWidth / labelWidth);
+                }
+            }
+
+            computeRenderedTextBounds(label, labelX, labelBaseline, paint, mPrimaryLabelBounds);
+            hasPrimaryBounds = !mPrimaryLabelBounds.isEmpty();
+            if (hasPrimaryBounds && keyWidth > 0) {
+                if (mPrimaryLabelBounds.right > keyWidth) {
+                    final float dx = Math.max(keyWidth - mPrimaryLabelBounds.right,
+                            -mPrimaryLabelBounds.left);
+                    labelX += dx;
+                    mPrimaryLabelBounds.offset(dx, 0.0f);
+                }
+                if (mPrimaryLabelBounds.left < 0.0f) {
+                    final float dx = Math.min(-mPrimaryLabelBounds.left,
+                            keyWidth - mPrimaryLabelBounds.right);
+                    labelX += dx;
+                    mPrimaryLabelBounds.offset(dx, 0.0f);
+                }
             }
 
             paint.setColor(key.selectTextColor(params));
@@ -444,68 +480,228 @@ public class KeyboardView extends View {
             // TODO: Should add a way to specify type face for hint letters
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             blendAlpha(paint, params.mAnimAlpha);
-            float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-            float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
-            float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
-            final float hintX, hintBaseline;
+            float hintX;
+            float hintBaseline;
+            boolean shouldDrawHint = true;
             if (key.hasHintLabel()) {
                 // The hint label is placed just right of the key label. Used mainly on
                 // "phone number" layout.
+                final float minGap = Math.max(1.0f, Math.min(2.0f, mKeyHintLetterPadding * 0.25f));
                 final float maxHintRight = keyWidth - mKeyHintLetterPadding;
-                float candidateHintX = labelX + params.mHintLabelOffCenterRatio * labelCharWidth;
-                if (candidateHintX + hintLabelWidth > maxHintRight) {
-                    final float minHintX = (label != null)
-                            ? labelRight + mKeyHintLetterPadding : mKeyHintLetterPadding;
-                    candidateHintX = Math.max(minHintX,
-                            Math.min(candidateHintX, maxHintRight - hintLabelWidth));
-                    final float availableWidth = maxHintRight - candidateHintX;
-                    if (availableWidth > 0.0f && hintLabelWidth > availableWidth) {
-                        paint.setTextSize(paint.getTextSize() * (availableWidth / hintLabelWidth));
+                final float minHintLeft = hasPrimaryBounds
+                        ? Math.max(mKeyHintLetterPadding, mPrimaryLabelBounds.right + minGap)
+                        : mKeyHintLetterPadding;
+                final float availableWidth = maxHintRight - minHintLeft;
+                final boolean alignBottom = key.isAlignHintLabelToBottom(mDefaultKeyLabelFlags);
+
+                paint.setTextAlign(Align.LEFT);
+                float hintTextSize = paint.getTextSize();
+                float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+                hintX = labelX + params.mHintLabelOffCenterRatio * labelCharWidth;
+                hintBaseline = (alignBottom ? labelBaseline : centerY + labelCharHeight / 2.0f)
+                        + params.mHintLabelVerticalAdjustment * labelCharHeight;
+                computeRenderedTextBounds(hintLabel, hintX, hintBaseline, paint, mHintLabelBounds);
+
+                if (availableWidth <= 0.0f || keyHeight <= 0) {
+                    shouldDrawHint = false;
+                } else if (!mHintLabelBounds.isEmpty() && (mHintLabelBounds.left < minHintLeft
+                        || mHintLabelBounds.right > maxHintRight
+                        || mHintLabelBounds.top < 0.0f
+                        || mHintLabelBounds.bottom > keyHeight)) {
+                    for (int attempt = 0; attempt < MAX_HINT_FIT_ATTEMPTS; attempt++) {
+                        if (mHintLabelBounds.right > maxHintRight) {
+                            final float dx = maxHintRight - mHintLabelBounds.right;
+                            hintX += dx;
+                            mHintLabelBounds.offset(dx, 0.0f);
+                        }
+                        if (mHintLabelBounds.left < minHintLeft) {
+                            final float dx = Math.min(minHintLeft - mHintLabelBounds.left,
+                                    maxHintRight - mHintLabelBounds.right);
+                            hintX += dx;
+                            mHintLabelBounds.offset(dx, 0.0f);
+                        }
+                        if (mHintLabelBounds.bottom > keyHeight) {
+                            final float dy = Math.max(keyHeight - mHintLabelBounds.bottom,
+                                    -mHintLabelBounds.top);
+                            hintBaseline += dy;
+                            mHintLabelBounds.offset(0.0f, dy);
+                        }
+                        if (mHintLabelBounds.top < 0.0f) {
+                            final float dy = Math.min(-mHintLabelBounds.top,
+                                    keyHeight - mHintLabelBounds.bottom);
+                            hintBaseline += dy;
+                            mHintLabelBounds.offset(0.0f, dy);
+                        }
+                        if (mHintLabelBounds.left >= minHintLeft - BOUNDS_EPSILON
+                                && mHintLabelBounds.right <= maxHintRight + BOUNDS_EPSILON
+                                && mHintLabelBounds.top >= -BOUNDS_EPSILON
+                                && mHintLabelBounds.bottom <= keyHeight + BOUNDS_EPSILON) {
+                            break;
+                        }
+                        final float curW = mHintLabelBounds.width();
+                        final float curH = mHintLabelBounds.height();
+                        float scale = 1.0f;
+                        if (curW > availableWidth) {
+                            scale = Math.min(scale, availableWidth / curW);
+                        }
+                        if (curH > keyHeight) {
+                            scale = Math.min(scale, keyHeight / curH);
+                        }
+                        final float nextSize = (scale < 1.0f)
+                                ? Math.min(hintTextSize * scale, hintTextSize - 1.0f)
+                                : hintTextSize - 1.0f;
+                        if (nextSize < 1.0f) {
+                            shouldDrawHint = false;
+                            break;
+                        }
+                        hintTextSize = nextSize;
+                        paint.setTextSize(hintTextSize);
                         labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                        hintBaseline = (alignBottom ? labelBaseline
+                                : centerY + labelCharHeight / 2.0f)
+                                + params.mHintLabelVerticalAdjustment * labelCharHeight;
+                        computeRenderedTextBounds(
+                                hintLabel, hintX, hintBaseline, paint, mHintLabelBounds);
+                    }
+                    if (shouldDrawHint && (mHintLabelBounds.left < minHintLeft - BOUNDS_EPSILON
+                            || mHintLabelBounds.right > maxHintRight + BOUNDS_EPSILON
+                            || mHintLabelBounds.top < -BOUNDS_EPSILON
+                            || mHintLabelBounds.bottom > keyHeight + BOUNDS_EPSILON)) {
+                        shouldDrawHint = false;
                     }
                 }
-                hintX = candidateHintX;
-                if (key.isAlignHintLabelToBottom(mDefaultKeyLabelFlags)) {
-                    hintBaseline = labelBaseline;
-                } else {
-                    hintBaseline = centerY + labelCharHeight / 2.0f;
-                }
-                paint.setTextAlign(Align.LEFT);
-            } else if (key.hasShiftedLetterHint()) {
-                // The hint label is placed at top-right corner of the key. Used mainly on tablet.
-                final float maxHintWidth = keyWidth - 2.0f * mKeyShiftedLetterHintPadding;
-                if (maxHintWidth > 0.0f && hintLabelWidth > maxHintWidth) {
-                    paint.setTextSize(paint.getTextSize() * (maxHintWidth / hintLabelWidth));
-                    labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-                    labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
-                    hintLabelWidth = maxHintWidth;
-                }
-                final float halfHintWidth = (maxHintWidth > 0.0f)
-                        ? Math.min(maxHintWidth, Math.max(labelCharWidth, hintLabelWidth)) * 0.5f
-                        : Math.max(labelCharWidth, hintLabelWidth) * 0.5f;
-                hintX = keyWidth - mKeyShiftedLetterHintPadding - halfHintWidth;
-                paint.getFontMetrics(mFontMetrics);
-                hintBaseline = -mFontMetrics.top;
+            } else {
+                // Top-right corner hint: either hasShiftedLetterHint() or hasHintLetter().
+                final boolean isShiftedHint = key.hasShiftedLetterHint();
+                final float hintPadding = isShiftedHint
+                        ? mKeyShiftedLetterHintPadding : mKeyHintLetterPadding;
+                final float minGap = Math.max(1.0f, Math.min(2.0f, hintPadding * 0.25f));
+                final float maxKeyRight = keyWidth - hintPadding;
+
                 paint.setTextAlign(Align.CENTER);
-            } else { // key.hasHintLetter()
-                // The hint letter is placed at top-right corner of the key. Used mainly on phone.
-                final float maxHintWidth = keyWidth - 2.0f * mKeyHintLetterPadding;
-                if (maxHintWidth > 0.0f && hintLabelWidth > maxHintWidth) {
-                    paint.setTextSize(paint.getTextSize() * (maxHintWidth / hintLabelWidth));
-                    labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-                    hintLabelWidth = maxHintWidth;
+                float hintTextSize = paint.getTextSize();
+                hintX = computeTopRightHintX(
+                        keyWidth, hintPadding, hintLabel, isShiftedHint, paint);
+                hintBaseline = computeTopRightHintBaseline(
+                        isShiftedHint, params.mHintLabelVerticalAdjustment, paint);
+                computeRenderedTextBounds(hintLabel, hintX, hintBaseline, paint, mHintLabelBounds);
+
+                final boolean hasHintBounds = !mHintLabelBounds.isEmpty();
+                final boolean collidesPrimary = hasPrimaryBounds && hasHintBounds
+                        && intersectsWithGap(mHintLabelBounds, mPrimaryLabelBounds, minGap);
+                final boolean overflowsKey = hasHintBounds
+                        && (mHintLabelBounds.left < hintPadding
+                        || mHintLabelBounds.right > maxKeyRight
+                        || mHintLabelBounds.top < 0.0f
+                        || mHintLabelBounds.bottom > keyHeight);
+
+                if (collidesPrimary || overflowsKey) {
+                    final float hintWidth = mHintLabelBounds.width();
+                    final float hintHeight = mHintLabelBounds.height();
+
+                    final float rightZoneLeft = hasPrimaryBounds
+                            ? Math.max(hintPadding, mPrimaryLabelBounds.right + minGap)
+                            : hintPadding;
+                    final float rightZoneW = maxKeyRight - rightZoneLeft;
+                    final float scaleRight = (hintWidth > 0.0f && hintHeight > 0.0f
+                            && rightZoneW > 0.0f && keyHeight > 0)
+                            ? Math.min(1.0f,
+                                    Math.min(rightZoneW / hintWidth, keyHeight / hintHeight))
+                            : 0.0f;
+
+                    final float aboveZoneW = maxKeyRight - hintPadding;
+                    final float aboveZoneBottom = hasPrimaryBounds
+                            ? Math.min(keyHeight, mPrimaryLabelBounds.top - minGap)
+                            : keyHeight;
+                    final float scaleAbove = (hasPrimaryBounds && hintWidth > 0.0f
+                            && hintHeight > 0.0f && aboveZoneW > 0.0f && aboveZoneBottom > 0.0f)
+                            ? Math.min(1.0f,
+                                    Math.min(aboveZoneW / hintWidth, aboveZoneBottom / hintHeight))
+                            : 0.0f;
+
+                    final float bestScale = Math.max(scaleRight, scaleAbove);
+                    if (bestScale <= 0.0f) {
+                        shouldDrawHint = false;
+                    } else {
+                        final boolean useRightZone = scaleRight >= scaleAbove;
+                        final float zoneLeft = useRightZone ? rightZoneLeft : hintPadding;
+                        final float zoneBottom = useRightZone ? keyHeight : aboveZoneBottom;
+                        final float zoneW = maxKeyRight - zoneLeft;
+
+                        if (bestScale < 1.0f) {
+                            hintTextSize = Math.max(1.0f, hintTextSize * bestScale);
+                            paint.setTextSize(hintTextSize);
+                        }
+
+                        for (int attempt = 0; attempt < MAX_HINT_FIT_ATTEMPTS; attempt++) {
+                            hintX = computeTopRightHintX(
+                                    keyWidth, hintPadding, hintLabel, isShiftedHint, paint);
+                            hintBaseline = computeTopRightHintBaseline(
+                                    isShiftedHint, params.mHintLabelVerticalAdjustment, paint);
+                            computeRenderedTextBounds(
+                                    hintLabel, hintX, hintBaseline, paint, mHintLabelBounds);
+
+                            if (mHintLabelBounds.right > maxKeyRight) {
+                                final float dx = maxKeyRight - mHintLabelBounds.right;
+                                hintX += dx;
+                                mHintLabelBounds.offset(dx, 0.0f);
+                            }
+                            if (mHintLabelBounds.left < zoneLeft) {
+                                final float dx = Math.min(zoneLeft - mHintLabelBounds.left,
+                                        maxKeyRight - mHintLabelBounds.right);
+                                hintX += dx;
+                                mHintLabelBounds.offset(dx, 0.0f);
+                            }
+                            if (mHintLabelBounds.bottom > zoneBottom) {
+                                final float dy = Math.max(zoneBottom - mHintLabelBounds.bottom,
+                                        -mHintLabelBounds.top);
+                                hintBaseline += dy;
+                                mHintLabelBounds.offset(0.0f, dy);
+                            }
+                            if (mHintLabelBounds.top < 0.0f) {
+                                final float dy = Math.min(-mHintLabelBounds.top,
+                                        zoneBottom - mHintLabelBounds.bottom);
+                                hintBaseline += dy;
+                                mHintLabelBounds.offset(0.0f, dy);
+                            }
+                            if (mHintLabelBounds.left >= zoneLeft - BOUNDS_EPSILON
+                                    && mHintLabelBounds.right <= maxKeyRight + BOUNDS_EPSILON
+                                    && mHintLabelBounds.top >= -BOUNDS_EPSILON
+                                    && mHintLabelBounds.bottom <= zoneBottom + BOUNDS_EPSILON) {
+                                break;
+                            }
+                            final float curW = mHintLabelBounds.width();
+                            final float curH = mHintLabelBounds.height();
+                            float refine = 1.0f;
+                            if (curW > zoneW) {
+                                refine = Math.min(refine, zoneW / curW);
+                            }
+                            if (curH > zoneBottom) {
+                                refine = Math.min(refine, zoneBottom / curH);
+                            }
+                            final float nextSize = (refine < 1.0f)
+                                    ? Math.min(hintTextSize * refine, hintTextSize - 1.0f)
+                                    : hintTextSize - 1.0f;
+                            if (nextSize < 1.0f) {
+                                shouldDrawHint = false;
+                                break;
+                            }
+                            hintTextSize = nextSize;
+                            paint.setTextSize(hintTextSize);
+                        }
+                        if (shouldDrawHint && (mHintLabelBounds.left < zoneLeft - BOUNDS_EPSILON
+                                || mHintLabelBounds.right > maxKeyRight + BOUNDS_EPSILON
+                                || mHintLabelBounds.top < -BOUNDS_EPSILON
+                                || mHintLabelBounds.bottom > zoneBottom + BOUNDS_EPSILON)) {
+                            shouldDrawHint = false;
+                        }
+                    }
                 }
-                final float hintDigitWidth = TypefaceUtils.getReferenceDigitWidth(paint);
-                final float halfHintWidth = (maxHintWidth > 0.0f)
-                        ? Math.min(maxHintWidth, Math.max(hintDigitWidth, hintLabelWidth)) * 0.5f
-                        : Math.max(hintDigitWidth, hintLabelWidth) * 0.5f;
-                hintX = keyWidth - mKeyHintLetterPadding - halfHintWidth;
-                hintBaseline = -paint.ascent();
-                paint.setTextAlign(Align.CENTER);
             }
-            final float adjustmentY = params.mHintLabelVerticalAdjustment * labelCharHeight;
-            canvas.drawText(
-                    hintLabel, 0, hintLabel.length(), hintX, hintBaseline + adjustmentY, paint);
+            if (shouldDrawHint) {
+                canvas.drawText(hintLabel, 0, hintLabel.length(), hintX, hintBaseline, paint);
+            }
         }
 
         // Draw key icon.
@@ -525,6 +721,48 @@ public class KeyboardView extends View {
             final int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
         }
+    }
+
+    private void computeRenderedTextBounds(final String text, final float x, final float baseline,
+            final Paint paint, final RectF outBounds) {
+        paint.getTextBounds(text, 0, text.length(), mTextBounds);
+        final float originX;
+        final Align align = paint.getTextAlign();
+        if (align == Align.CENTER) {
+            originX = x - paint.measureText(text) * 0.5f;
+        } else if (align == Align.RIGHT) {
+            originX = x - paint.measureText(text);
+        } else {
+            originX = x;
+        }
+        outBounds.set(originX + mTextBounds.left, baseline + mTextBounds.top,
+                originX + mTextBounds.right, baseline + mTextBounds.bottom);
+    }
+
+    private static boolean intersectsWithGap(final RectF a, final RectF b, final float gap) {
+        return a.left < b.right + gap && a.right > b.left - gap
+                && a.top < b.bottom + gap && a.bottom > b.top - gap;
+    }
+
+    private float computeTopRightHintX(final int keyWidth, final float hintPadding,
+            final String hintLabel, final boolean isShiftedHint, final Paint paint) {
+        final float refWidth = isShiftedHint
+                ? TypefaceUtils.getReferenceCharWidth(paint)
+                : TypefaceUtils.getReferenceDigitWidth(paint);
+        final float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
+        return keyWidth - hintPadding - Math.max(refWidth, hintLabelWidth) * 0.5f;
+    }
+
+    private float computeTopRightHintBaseline(final boolean isShiftedHint,
+            final float verticalAdjustment, final Paint paint) {
+        final float baseBaseline;
+        if (isShiftedHint) {
+            paint.getFontMetrics(mFontMetrics);
+            baseBaseline = -mFontMetrics.top;
+        } else {
+            baseBaseline = -paint.ascent();
+        }
+        return baseBaseline + verticalAdjustment * TypefaceUtils.getReferenceCharHeight(paint);
     }
 
     protected static void drawIcon(final Canvas canvas, final Drawable icon,
