@@ -54,6 +54,11 @@
     <integer name="config_min_keyboar_height">50</integer>
     <integer name="config_keyboar_height_step">5</integer>
 
+    <!-- Keyboard font scale -->
+    <integer name="config_max_keyboard_font_scale">100</integer>
+    <integer name="config_min_keyboard_font_scale">50</integer>
+    <integer name="config_keyboard_font_scale_step">5</integer>
+
     <!-- Bottom offset -->
     <integer name="config_max_bottom_offset_portrait">100</integer>
     <integer name="config_min_bottom_offset_portrait">0</integer>

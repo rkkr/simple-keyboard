@@ -58,6 +58,7 @@ public final class Settings extends BroadcastReceiver implements SharedPreferenc
     public static final String PREF_KEYPRESS_SOUND_VOLUME = "pref_keypress_sound_volume";
     public static final String PREF_KEY_LONGPRESS_TIMEOUT = "pref_key_longpress_timeout";
     public static final String PREF_KEYBOARD_HEIGHT = "pref_keyboard_height";
+    public static final String PREF_KEYBOARD_FONT_SCALE = "pref_keyboard_font_scale";
     public static final String PREF_BOTTOM_OFFSET_PORTRAIT = "pref_bottom_offset_portrait";
     public static final String PREF_KEYBOARD_COLOR = "pref_keyboard_color";
     public static final String PREF_SHOW_SPECIAL_CHARS = "pref_show_special_chars";
@@ -161,6 +162,7 @@ public final class Settings extends BroadcastReceiver implements SharedPreferenc
                         break;
                     case PREF_KEYPRESS_SOUND_VOLUME:
                     case PREF_KEYBOARD_HEIGHT:
+                    case PREF_KEYBOARD_FONT_SCALE:
                         Log.i(TAG, "Loading restriction: " + key + "=" + appRestrictions.getInt(key));
                         prefsEditor.putFloat(key, appRestrictions.getInt(key) / 100f);
                         break;
@@ -287,6 +289,18 @@ public final class Settings extends BroadcastReceiver implements SharedPreferenc
     public static float readKeyboardHeight(final SharedPreferences prefs,
             final float defaultValue) {
         return prefs.getFloat(PREF_KEYBOARD_HEIGHT, defaultValue);
+    }
+
+    private static final float MIN_KEYBOARD_FONT_SCALE = 0.5f;
+    private static final float MAX_KEYBOARD_FONT_SCALE = 1.0f;
+
+    public static float readKeyboardFontScale(final SharedPreferences prefs,
+            final float defaultValue) {
+        final float fontScale = prefs.getFloat(PREF_KEYBOARD_FONT_SCALE, defaultValue);
+        if (!Float.isFinite(fontScale) || fontScale <= 0.0f) {
+            return defaultValue;
+        }
+        return Math.max(MIN_KEYBOARD_FONT_SCALE, Math.min(MAX_KEYBOARD_FONT_SCALE, fontScale));
     }
 
     public static int readBottomOffsetPortrait(final SharedPreferences prefs) {

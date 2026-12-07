@@ -96,6 +96,11 @@
         android:restrictionType="integer"
         android:defaultValue="100" />
     <restriction
+        android:key="pref_keyboard_font_scale"
+        android:title="@string/prefs_keyboard_font_scale_settings"
+        android:restrictionType="integer"
+        android:defaultValue="100" />
+    <restriction
         android:key="pref_bottom_offset_portrait"
         android:title="@string/prefs_bottom_offset_portrait_settings"
         android:restrictionType="integer"

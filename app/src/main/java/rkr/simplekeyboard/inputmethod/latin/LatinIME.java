@@ -457,6 +457,11 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             // a keyboard layout set doesn't get reloaded in this method.
             switcher.resetKeyboardStateToAlphabet(getCurrentAutoCapsState(),
                     getCurrentRecapitalizeState());
+            final Keyboard currentKeyboard = mainKeyboardView.getKeyboard();
+            if (currentKeyboard != null && mainKeyboardView.getFontScale()
+                    != mSettings.getCurrent().mKeyboardFontScale) {
+                mainKeyboardView.setKeyboard(currentKeyboard);
+            }
         }
 
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
