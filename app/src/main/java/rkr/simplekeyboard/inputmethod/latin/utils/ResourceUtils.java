@@ -95,6 +95,53 @@ public final class ResourceUtils {
                 : 0;
     }
 
+    /**
+     * Scales a base pixel text size (authored at 100% font scale) using Android's native
+     * scaled-pixel conversion, including non-linear font scaling on Android 14+.
+     */
+    public static float scaleTextSize(final float baseTextSizePx, final Resources res) {
+        if (baseTextSizePx <= 0.0f || res == null) {
+            return baseTextSizePx;
+        }
+        final Configuration conf = res.getConfiguration();
+        if (conf == null || conf.fontScale <= 0.0f || conf.fontScale == 1.0f) {
+            return baseTextSizePx;
+        }
+        return scaleTextSize(baseTextSizePx, res.getDisplayMetrics());
+    }
+
+    /**
+     * Scales a base pixel text size (authored at 100% font scale) using {@link TypedValue}'s
+     * native {@link TypedValue#COMPLEX_UNIT_SP} conversion for the given {@link DisplayMetrics}.
+     */
+    public static float scaleTextSize(final float baseTextSizePx, final DisplayMetrics metrics) {
+        if (baseTextSizePx <= 0.0f || metrics == null || metrics.density <= 0.0f) {
+            return baseTextSizePx;
+        }
+        final float baseTextSizeSp;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            baseTextSizeSp = TypedValue.deriveDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, baseTextSizePx, metrics);
+        } else {
+            baseTextSizeSp = baseTextSizePx / metrics.density;
+        }
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, baseTextSizeSp, metrics);
+    }
+
+    /**
+     * Scales a base pixel text size using Android's native font scaling and clamps upward
+     * growth to {@code maxTextSizePx} (when positive), while preserving {@code baseTextSizePx}
+     * at 100% font scale and allowing smaller font scales to shrink naturally.
+     */
+    public static float scaleAndClampTextSize(final float baseTextSizePx,
+            final float maxTextSizePx, final Resources res) {
+        final float scaledTextSizePx = scaleTextSize(baseTextSizePx, res);
+        if (maxTextSizePx <= 0.0f) {
+            return scaledTextSizePx;
+        }
+        return Math.min(scaledTextSizePx, Math.max(baseTextSizePx, maxTextSizePx));
+    }
+
     public static boolean isValidFraction(final float fraction) {
         return fraction >= 0.0f;
     }

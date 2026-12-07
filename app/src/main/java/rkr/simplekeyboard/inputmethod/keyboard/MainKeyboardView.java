@@ -53,6 +53,7 @@ import rkr.simplekeyboard.inputmethod.latin.common.Constants;
 import rkr.simplekeyboard.inputmethod.latin.common.CoordinateUtils;
 import rkr.simplekeyboard.inputmethod.latin.utils.LanguageOnSpacebarUtils;
 import rkr.simplekeyboard.inputmethod.latin.utils.LocaleResourceUtils;
+import rkr.simplekeyboard.inputmethod.latin.utils.ResourceUtils;
 import rkr.simplekeyboard.inputmethod.latin.utils.TypefaceUtils;
 
 /**
@@ -74,6 +75,7 @@ public final class MainKeyboardView extends KeyboardView implements MoreKeysPane
     private final int mLanguageOnSpacebarTextColor;
     // The minimum x-scale to fit the language name on spacebar.
     private static final float MINIMUM_XSCALE_OF_LANGUAGE_NAME = 0.8f;
+    private static final float MAX_LANGUAGE_ON_SPACEBAR_HEIGHT_RATIO = 0.75f;
 
     // Stuff to draw altCodeWhileTyping keys.
     private final ObjectAnimator mAltCodeKeyWhileTypingFadeoutAnimator;
@@ -258,8 +260,27 @@ public final class MainKeyboardView extends KeyboardView implements MoreKeysPane
         mMoreKeysKeyboardCache.clear();
 
         mSpaceKey = keyboard.getKey(Constants.CODE_SPACE);
+        KeyPreviewView.clearTextCache();
+    }
+
+    @Override
+    protected void updateKeyDrawParams(final Keyboard keyboard) {
+        super.updateKeyDrawParams(keyboard);
+        if (keyboard == null) {
+            return;
+        }
         final int keyHeight = keyboard.mMostCommonKeyHeight;
-        mLanguageOnSpacebarTextSize = keyHeight * mLanguageOnSpacebarTextRatio;
+        final float baseTextSize = keyHeight * mLanguageOnSpacebarTextRatio;
+        final float maxTextSize = keyHeight * MAX_LANGUAGE_ON_SPACEBAR_HEIGHT_RATIO;
+        mLanguageOnSpacebarTextSize = ResourceUtils.scaleAndClampTextSize(
+                baseTextSize, maxTextSize, getResources());
+    }
+
+    @Override
+    public void onConfigurationChanged() {
+        mMoreKeysKeyboardCache.clear();
+        KeyPreviewView.clearTextCache();
+        super.onConfigurationChanged();
     }
 
     /**
@@ -569,6 +590,14 @@ public final class MainKeyboardView extends KeyboardView implements MoreKeysPane
         final String middleText =
                 LocaleResourceUtils.getLanguageDisplayNameInLocale(subtype.getLocale());
         if (fitsTextIntoWidth(width, middleText, paint)) {
+            return middleText;
+        }
+
+        final int maxTextWidth = width - mLanguageOnSpacebarHorizontalMargin * 2;
+        paint.setTextScaleX(1.0f);
+        final float textWidth = TypefaceUtils.getStringWidth(middleText, paint);
+        if (maxTextWidth > 0 && textWidth > 0.0f) {
+            paint.setTextSize(paint.getTextSize() * (maxTextWidth / textWidth));
             return middleText;
         }
 

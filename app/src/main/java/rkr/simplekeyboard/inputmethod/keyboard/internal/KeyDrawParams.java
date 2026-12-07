@@ -17,11 +17,20 @@
 
 package rkr.simplekeyboard.inputmethod.keyboard.internal;
 
+import android.content.res.Resources;
 import android.graphics.Typeface;
 
 import rkr.simplekeyboard.inputmethod.latin.utils.ResourceUtils;
 
 public final class KeyDrawParams {
+    // Upper bounds on font-scaled text sizes relative to key height to prevent vertical clipping
+    // while preserving all 100%-scale ratios across all form factors.
+    private static final float MAX_LETTER_SIZE_RATIO = 0.85f;
+    private static final float MAX_LABEL_SIZE_RATIO = 0.85f;
+    private static final float MAX_LARGE_LETTER_SIZE_RATIO = 0.90f;
+    private static final float MAX_HINT_LETTER_SIZE_RATIO = 0.40f;
+    private static final float MAX_SHIFTED_LETTER_HINT_SIZE_RATIO = 0.48f;
+    private static final float MAX_HINT_LABEL_SIZE_RATIO = 0.50f;
     public Typeface mTypeface = Typeface.DEFAULT;
 
     public int mLetterSize;
@@ -78,7 +87,8 @@ public final class KeyDrawParams {
         mAnimAlpha = copyFrom.mAnimAlpha;
     }
 
-    public void updateParams(final int keyHeight, final KeyVisualAttributes attr) {
+    public void updateParams(final int keyHeight, final KeyVisualAttributes attr,
+            final Resources res) {
         if (attr == null) {
             return;
         }
@@ -88,15 +98,20 @@ public final class KeyDrawParams {
         }
 
         mLetterSize = selectTextSizeFromDimensionOrRatio(keyHeight,
-                attr.mLetterSize, attr.mLetterRatio, mLetterSize);
+                attr.mLetterSize, attr.mLetterRatio, MAX_LETTER_SIZE_RATIO, mLetterSize, res);
         mLabelSize = selectTextSizeFromDimensionOrRatio(keyHeight,
-                attr.mLabelSize, attr.mLabelRatio, mLabelSize);
-        mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio, mLargeLetterSize);
-        mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio, mHintLetterSize);
+                attr.mLabelSize, attr.mLabelRatio, MAX_LABEL_SIZE_RATIO, mLabelSize, res);
+        mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio,
+                MAX_LARGE_LETTER_SIZE_RATIO, mLargeLetterSize, res);
+        mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio,
+                MAX_HINT_LETTER_SIZE_RATIO, mHintLetterSize, res);
         mShiftedLetterHintSize = selectTextSize(keyHeight,
-                attr.mShiftedLetterHintRatio, mShiftedLetterHintSize);
-        mHintLabelSize = selectTextSize(keyHeight, attr.mHintLabelRatio, mHintLabelSize);
-        mPreviewTextSize = selectTextSize(keyHeight, attr.mPreviewTextRatio, mPreviewTextSize);
+                attr.mShiftedLetterHintRatio, MAX_SHIFTED_LETTER_HINT_SIZE_RATIO,
+                mShiftedLetterHintSize, res);
+        mHintLabelSize = selectTextSize(keyHeight, attr.mHintLabelRatio,
+                MAX_HINT_LABEL_SIZE_RATIO, mHintLabelSize, res);
+        mPreviewTextSize = selectTextSize(keyHeight, attr.mPreviewTextRatio,
+                0.0f, mPreviewTextSize, res);
 
         mTextColor = selectColor(attr.mTextColor, mTextColor);
         mTextInactivatedColor = selectColor(attr.mTextInactivatedColor, mTextInactivatedColor);
@@ -119,30 +134,30 @@ public final class KeyDrawParams {
     }
 
     public KeyDrawParams mayCloneAndUpdateParams(final int keyHeight,
-            final KeyVisualAttributes attr) {
+            final KeyVisualAttributes attr, final Resources res) {
         if (attr == null) {
             return this;
         }
         final KeyDrawParams newParams = new KeyDrawParams(this);
-        newParams.updateParams(keyHeight, attr);
+        newParams.updateParams(keyHeight, attr, res);
         return newParams;
     }
 
     private static int selectTextSizeFromDimensionOrRatio(final int keyHeight,
-            final int dimens, final float ratio, final int defaultDimens) {
+            final int dimens, final float ratio, final float maxRatio,
+            final int defaultDimens, final Resources res) {
         if (ResourceUtils.isValidDimensionPixelSize(dimens)) {
             return dimens;
         }
-        if (ResourceUtils.isValidFraction(ratio)) {
-            return (int)(keyHeight * ratio);
-        }
-        return defaultDimens;
+        return selectTextSize(keyHeight, ratio, maxRatio, defaultDimens, res);
     }
 
     private static int selectTextSize(final int keyHeight, final float ratio,
-            final int defaultSize) {
+            final float maxRatio, final int defaultSize, final Resources res) {
         if (ResourceUtils.isValidFraction(ratio)) {
-            return (int)(keyHeight * ratio);
+            final float baseSize = keyHeight * ratio;
+            final float maxSize = (maxRatio > 0.0f) ? (keyHeight * maxRatio) : 0.0f;
+            return (int)ResourceUtils.scaleAndClampTextSize(baseSize, maxSize, res);
         }
         return defaultSize;
     }

@@ -108,7 +108,8 @@ public final class KeyPreviewChoreographer {
     private void placeKeyPreview(final Key key, final KeyPreviewView keyPreviewView,
             final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams,
             final int[] originCoords, final int backgroundColor) {
-        keyPreviewView.setPreviewVisual(key, iconsSet, drawParams, backgroundColor);
+        keyPreviewView.setPreviewVisual(
+                key, iconsSet, drawParams, mParams.mPreviewHeight, backgroundColor);
         keyPreviewView.measure(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mParams.setGeometry(keyPreviewView);

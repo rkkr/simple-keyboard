@@ -30,6 +30,7 @@ import android.view.inputmethod.EditorInfo;
 import rkr.simplekeyboard.inputmethod.R;
 import rkr.simplekeyboard.inputmethod.event.Event;
 import rkr.simplekeyboard.inputmethod.keyboard.KeyboardLayoutSet.KeyboardLayoutSetException;
+import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyPreviewView;
 import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyboardState;
 import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyboardTextsSet;
 import rkr.simplekeyboard.inputmethod.latin.InputView;
@@ -90,9 +91,14 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mKeyboardTheme = KeyboardTheme.getKeyboardTheme(mLatinIME);
         mThemeContext = new ContextThemeWrapper(mLatinIME, mKeyboardTheme.mStyleId);
         KeyboardLayoutSet.onKeyboardThemeChanged();
-        if (mKeyboardView != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            // Live color pallet reloading doesn't work, need to rerender the View
-            mLatinIME.setInputView(onCreateInputView());
+        KeyPreviewView.clearTextCache();
+        if (mKeyboardView != null) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                // Live color pallet reloading doesn't work, need to rerender the View
+                mLatinIME.setInputView(onCreateInputView());
+            } else {
+                mKeyboardView.onConfigurationChanged();
+            }
         }
     }
 

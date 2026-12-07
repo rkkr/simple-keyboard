@@ -19,6 +19,7 @@ package rkr.simplekeyboard.inputmethod.keyboard.internal;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -39,6 +40,8 @@ import rkr.simplekeyboard.inputmethod.keyboard.Key;
 public class KeyPreviewView extends TextView {
     private final Rect mBackgroundPadding = new Rect();
     private static final HashSet<String> sNoScaleXTextSet = new HashSet<>();
+    private static float sCachedTextSize;
+    private static int sCachedMaxWidth;
 
     public KeyPreviewView(final Context context, final AttributeSet attrs) {
         this(context, attrs, 0);
@@ -50,7 +53,7 @@ public class KeyPreviewView extends TextView {
     }
 
     public void setPreviewVisual(final Key key, final KeyboardIconsSet iconsSet,
-            final KeyDrawParams drawParams, final int backgroundColor) {
+            final KeyDrawParams drawParams, final int previewHeight, final int backgroundColor) {
         // What we show as preview should match what we show on a key top in onDraw().
         final int iconId = key.getIconId();
         if (iconId != KeyboardIconsSet.ICON_UNDEFINED) {
@@ -61,19 +64,42 @@ public class KeyPreviewView extends TextView {
 
         setCompoundDrawables(null, null, null, null);
         setTextColor(drawParams.mPreviewTextColor);
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, key.selectPreviewTextSize(drawParams));
         setTypeface(key.selectPreviewTypeface(drawParams));
+        setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                fitPreviewTextSize(key.selectPreviewTextSize(drawParams), previewHeight));
         // TODO Should take care of temporaryShiftLabel here.
         setTextAndScaleX(key.getPreviewLabel());
         setColor(backgroundColor);
     }
 
+    private float fitPreviewTextSize(final float textSizePx, final int previewHeight) {
+        if (textSizePx <= 0.0f || previewHeight <= 0) {
+            return textSizePx;
+        }
+        final Drawable background = getBackground();
+        if (background == null) {
+            return textSizePx;
+        }
+        background.getPadding(mBackgroundPadding);
+        final int maxHeight = previewHeight - mBackgroundPadding.top - mBackgroundPadding.bottom;
+        if (maxHeight <= 0) {
+            return textSizePx;
+        }
+        final TextPaint paint = getPaint();
+        final float originalTextSize = paint.getTextSize();
+        paint.setTextSize(textSizePx);
+        final Paint.FontMetrics fm = paint.getFontMetrics();
+        final float textHeight = fm.descent - fm.ascent;
+        paint.setTextSize(originalTextSize);
+        if (textHeight > maxHeight) {
+            return textSizePx * (maxHeight / textHeight);
+        }
+        return textSizePx;
+    }
+
     private void setTextAndScaleX(final String text) {
         setTextScaleX(1.0f);
         setText(text);
-        if (sNoScaleXTextSet.contains(text)) {
-            return;
-        }
         // TODO: Override {@link #setBackground(Drawable)} that is supported from API 16 and
         // calculate maximum text width.
         final Drawable background = getBackground();
@@ -83,6 +109,18 @@ public class KeyPreviewView extends TextView {
         background.getPadding(mBackgroundPadding);
         final int maxWidth = background.getIntrinsicWidth() - mBackgroundPadding.left
                 - mBackgroundPadding.right;
+        if (maxWidth <= 0) {
+            return;
+        }
+        final float textSize = getTextSize();
+        if (sCachedTextSize != textSize || sCachedMaxWidth != maxWidth) {
+            sNoScaleXTextSet.clear();
+            sCachedTextSize = textSize;
+            sCachedMaxWidth = maxWidth;
+        }
+        if (sNoScaleXTextSet.contains(text)) {
+            return;
+        }
         final float width = getTextWidth(text, getPaint());
         if (width <= maxWidth) {
             sNoScaleXTextSet.add(text);
@@ -103,6 +141,8 @@ public class KeyPreviewView extends TextView {
 
     public static void clearTextCache() {
         sNoScaleXTextSet.clear();
+        sCachedTextSize = 0.0f;
+        sCachedMaxWidth = 0;
     }
 
     private static float getTextWidth(final String text, final TextPaint paint) {

@@ -358,8 +358,11 @@ public final class MoreKeysKeyboard extends Keyboard {
                         R.dimen.config_more_keys_keyboard_key_horizontal_padding)
                         + (key.hasLabelsInMoreKeys()
                         ? defaultKeyWidth * LABEL_PADDING_RATIO : 0.0f);
-                keyPaddedWidth = getMaxKeyWidth(key, defaultKeyWidth, padding, paintToMeasure)
-                        + mParams.mHorizontalGap;
+                final float availableWidth = keyboard.mId.mWidth - mParams.mLeftPadding
+                        - mParams.mRightPadding + mParams.mHorizontalGap;
+                keyPaddedWidth = Math.min(availableWidth,
+                        getMaxKeyWidth(key, defaultKeyWidth, padding, paintToMeasure)
+                                + mParams.mHorizontalGap);
                 rowHeight = keyboard.mMostCommonKeyHeight + keyboard.mVerticalGap;
             }
             final MoreKeySpec[] moreKeys = key.getMoreKeys();

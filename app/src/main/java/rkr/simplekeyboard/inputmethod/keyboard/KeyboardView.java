@@ -20,6 +20,8 @@ package rkr.simplekeyboard.inputmethod.keyboard;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -167,14 +169,33 @@ public class KeyboardView extends View {
      */
     public void setKeyboard(final Keyboard keyboard) {
         mKeyboard = keyboard;
-        final int keyHeight = keyboard.mMostCommonKeyHeight;
-        mKeyDrawParams.updateParams(keyHeight, mKeyVisualAttributes);
-        mKeyDrawParams.updateParams(keyHeight, keyboard.mKeyVisualAttributes);
+        updateKeyDrawParams(keyboard);
         final SharedPreferences prefs = PreferenceManagerCompat.getDeviceSharedPreferences(getContext());
         mCustomColor = Settings.readKeyboardColor(prefs, getContext());
         mTheme = Settings.getKeyboardTheme(getContext());
         invalidateAllKeys();
         requestLayout();
+    }
+
+    protected void updateKeyDrawParams(final Keyboard keyboard) {
+        if (keyboard == null) {
+            return;
+        }
+        final int keyHeight = keyboard.mMostCommonKeyHeight;
+        final Resources res = getResources();
+        mKeyDrawParams.updateParams(keyHeight, mKeyVisualAttributes, res);
+        mKeyDrawParams.updateParams(keyHeight, keyboard.mKeyVisualAttributes, res);
+    }
+
+    public void onConfigurationChanged() {
+        updateKeyDrawParams(mKeyboard);
+        invalidateAllKeys();
+    }
+
+    @Override
+    protected void onConfigurationChanged(final Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        onConfigurationChanged();
     }
 
     /**
@@ -311,7 +332,8 @@ public class KeyboardView extends View {
         canvas.translate(keyDrawX, keyDrawY);
 
         final KeyVisualAttributes attr = key.getVisualAttributes();
-        final KeyDrawParams params = mKeyDrawParams.mayCloneAndUpdateParams(key.getHeight(), attr);
+        final KeyDrawParams params = mKeyDrawParams.mayCloneAndUpdateParams(
+                key.getHeight(), attr, getResources());
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
 
         if (!key.isSpacer()) {
@@ -359,10 +381,22 @@ public class KeyboardView extends View {
                 : key.getIcon(keyboard.mIconsSet, params.mAnimAlpha);
         float labelX = centerX;
         float labelBaseline = centerY;
+        float labelRight = centerX;
         final String label = key.getLabel();
         if (label != null) {
             paint.setTypeface(key.selectTypeface(params));
             paint.setTextSize(key.selectTextSize(params));
+            final float maxLabelWidth = keyWidth * MAX_LABEL_RATIO;
+            final float labelWidth = TypefaceUtils.getStringWidth(label, paint);
+            float labelScaleX = 1.0f;
+            if (maxLabelWidth > 0.0f && labelWidth > maxLabelWidth) {
+                final float ratio = maxLabelWidth / labelWidth;
+                if (key.needsAutoXScale() && !key.needsAutoScale()) {
+                    labelScaleX = ratio;
+                } else {
+                    paint.setTextSize(paint.getTextSize() * ratio);
+                }
+            }
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
 
@@ -370,23 +404,21 @@ public class KeyboardView extends View {
             labelBaseline = centerY + labelCharHeight / 2.0f;
 
             // Horizontal label text alignment
+            final float drawnLabelWidth = Math.min(labelWidth, maxLabelWidth);
             if (key.isAlignLabelOffCenter()) {
                 // The label is placed off center of the key. Used mainly on "phone number" layout.
-                labelX = centerX + params.mLabelOffCenterRatio * labelCharWidth;
+                final float minLabelX = (keyWidth - maxLabelWidth) * 0.5f;
+                labelX = Math.max(minLabelX,
+                        centerX + params.mLabelOffCenterRatio * labelCharWidth);
                 paint.setTextAlign(Align.LEFT);
+                labelRight = labelX + drawnLabelWidth;
             } else {
                 labelX = centerX;
                 paint.setTextAlign(Align.CENTER);
+                labelRight = labelX + drawnLabelWidth * 0.5f;
             }
-            if (key.needsAutoXScale()) {
-                final float ratio = Math.min(1.0f, (keyWidth * MAX_LABEL_RATIO) /
-                        TypefaceUtils.getStringWidth(label, paint));
-                if (key.needsAutoScale()) {
-                    final float autoSize = paint.getTextSize() * ratio;
-                    paint.setTextSize(autoSize);
-                } else {
-                    paint.setTextScaleX(ratio);
-                }
+            if (labelScaleX != 1.0f) {
+                paint.setTextScaleX(labelScaleX);
             }
 
             paint.setColor(key.selectTextColor(params));
@@ -412,13 +444,27 @@ public class KeyboardView extends View {
             // TODO: Should add a way to specify type face for hint letters
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             blendAlpha(paint, params.mAnimAlpha);
-            final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
-            final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+            float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+            float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+            float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
             final float hintX, hintBaseline;
             if (key.hasHintLabel()) {
                 // The hint label is placed just right of the key label. Used mainly on
                 // "phone number" layout.
-                hintX = labelX + params.mHintLabelOffCenterRatio * labelCharWidth;
+                final float maxHintRight = keyWidth - mKeyHintLetterPadding;
+                float candidateHintX = labelX + params.mHintLabelOffCenterRatio * labelCharWidth;
+                if (candidateHintX + hintLabelWidth > maxHintRight) {
+                    final float minHintX = (label != null)
+                            ? labelRight + mKeyHintLetterPadding : mKeyHintLetterPadding;
+                    candidateHintX = Math.max(minHintX,
+                            Math.min(candidateHintX, maxHintRight - hintLabelWidth));
+                    final float availableWidth = maxHintRight - candidateHintX;
+                    if (availableWidth > 0.0f && hintLabelWidth > availableWidth) {
+                        paint.setTextSize(paint.getTextSize() * (availableWidth / hintLabelWidth));
+                        labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                    }
+                }
+                hintX = candidateHintX;
                 if (key.isAlignHintLabelToBottom(mDefaultKeyLabelFlags)) {
                     hintBaseline = labelBaseline;
                 } else {
@@ -427,16 +473,33 @@ public class KeyboardView extends View {
                 paint.setTextAlign(Align.LEFT);
             } else if (key.hasShiftedLetterHint()) {
                 // The hint label is placed at top-right corner of the key. Used mainly on tablet.
-                hintX = keyWidth - mKeyShiftedLetterHintPadding - labelCharWidth / 2.0f;
+                final float maxHintWidth = keyWidth - 2.0f * mKeyShiftedLetterHintPadding;
+                if (maxHintWidth > 0.0f && hintLabelWidth > maxHintWidth) {
+                    paint.setTextSize(paint.getTextSize() * (maxHintWidth / hintLabelWidth));
+                    labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                    labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
+                    hintLabelWidth = maxHintWidth;
+                }
+                final float halfHintWidth = (maxHintWidth > 0.0f)
+                        ? Math.min(maxHintWidth, Math.max(labelCharWidth, hintLabelWidth)) * 0.5f
+                        : Math.max(labelCharWidth, hintLabelWidth) * 0.5f;
+                hintX = keyWidth - mKeyShiftedLetterHintPadding - halfHintWidth;
                 paint.getFontMetrics(mFontMetrics);
                 hintBaseline = -mFontMetrics.top;
                 paint.setTextAlign(Align.CENTER);
             } else { // key.hasHintLetter()
                 // The hint letter is placed at top-right corner of the key. Used mainly on phone.
+                final float maxHintWidth = keyWidth - 2.0f * mKeyHintLetterPadding;
+                if (maxHintWidth > 0.0f && hintLabelWidth > maxHintWidth) {
+                    paint.setTextSize(paint.getTextSize() * (maxHintWidth / hintLabelWidth));
+                    labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
+                    hintLabelWidth = maxHintWidth;
+                }
                 final float hintDigitWidth = TypefaceUtils.getReferenceDigitWidth(paint);
-                final float hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint);
-                hintX = keyWidth - mKeyHintLetterPadding
-                        - Math.max(hintDigitWidth, hintLabelWidth) / 2.0f;
+                final float halfHintWidth = (maxHintWidth > 0.0f)
+                        ? Math.min(maxHintWidth, Math.max(hintDigitWidth, hintLabelWidth)) * 0.5f
+                        : Math.max(hintDigitWidth, hintLabelWidth) * 0.5f;
+                hintX = keyWidth - mKeyHintLetterPadding - halfHintWidth;
                 hintBaseline = -paint.ascent();
                 paint.setTextAlign(Align.CENTER);
             }
