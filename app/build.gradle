@@ -16,6 +16,8 @@ android {
         }
     }
     namespace 'rkr.simplekeyboard.inputmethod'
+    useLibrary 'android.test.runner'
+    useLibrary 'android.test.base'
 
     dependenciesInfo {
         includeInApk = false
