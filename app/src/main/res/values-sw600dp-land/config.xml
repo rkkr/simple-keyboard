@@ -34,7 +34,7 @@
     <fraction name="config_key_vertical_gap">4.5%p</fraction>
     <fraction name="config_key_horizontal_gap">0.9%p</fraction>
 
-    <fraction name="config_key_letter_ratio_lxx">50%</fraction>
+    <fraction name="config_key_letter_height_lxx">50%</fraction>
     <dimen name="config_key_preview_width_lxx">90dp</dimen>
     <fraction name="config_key_large_letter_ratio_lxx">60%</fraction>
     <fraction name="config_key_label_ratio_lxx">32%</fraction>

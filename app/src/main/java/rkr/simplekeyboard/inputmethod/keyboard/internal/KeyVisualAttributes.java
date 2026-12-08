@@ -29,9 +29,7 @@ public final class KeyVisualAttributes {
 
     public final float mLetterWidthRatio;
     public final float mLetterHeightRatio;
-    public final int mLetterSize;
     public final float mLabelRatio;
-    public final int mLabelSize;
     public final float mLargeLetterRatio;
     public final float mHintLetterRatio;
     public final float mShiftedLetterHintRatio;
@@ -54,7 +52,8 @@ public final class KeyVisualAttributes {
 
     private static final int[] VISUAL_ATTRIBUTE_IDS = {
         R.styleable.Keyboard_Key_keyTypeface,
-        R.styleable.Keyboard_Key_keyLetterSize,
+        R.styleable.Keyboard_Key_keyLetterWidth,
+        R.styleable.Keyboard_Key_keyLetterHeight,
         R.styleable.Keyboard_Key_keyLabelSize,
         R.styleable.Keyboard_Key_keyLargeLetterRatio,
         R.styleable.Keyboard_Key_keyHintLetterRatio,
@@ -106,12 +105,8 @@ public final class KeyVisualAttributes {
         mLetterWidthRatio = ResourceUtils.getFraction(keyAttr,
                 R.styleable.Keyboard_Key_keyLetterWidth);
         mLetterHeightRatio = ResourceUtils.getFraction(keyAttr,
-                R.styleable.Keyboard_Key_keyLetterSize);
-        mLetterSize = ResourceUtils.getDimensionPixelSize(keyAttr,
-                R.styleable.Keyboard_Key_keyLetterSize);
+                R.styleable.Keyboard_Key_keyLetterHeight);
         mLabelRatio = ResourceUtils.getFraction(keyAttr,
-                R.styleable.Keyboard_Key_keyLabelSize);
-        mLabelSize = ResourceUtils.getDimensionPixelSize(keyAttr,
                 R.styleable.Keyboard_Key_keyLabelSize);
         mLargeLetterRatio = ResourceUtils.getFraction(keyAttr,
                 R.styleable.Keyboard_Key_keyLargeLetterRatio);

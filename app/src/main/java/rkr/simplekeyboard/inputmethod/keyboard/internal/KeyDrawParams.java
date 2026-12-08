@@ -89,10 +89,10 @@ public final class KeyDrawParams {
             mTypeface = attr.mTypeface;
         }
 
-        mLetterSize = selectTextSizeFromDimensionOrRatio(keyHeight, keyWidth,
-                attr.mLetterSize, attr.mLetterHeightRatio, attr.mLetterWidthRatio, mLetterSize);
-        mLabelSize = selectTextSizeFromDimensionOrRatio(keyHeight, keyWidth,
-                attr.mLabelSize, attr.mLabelRatio, attr.mLetterWidthRatio, mLabelSize);
+        mLetterSize = selectTextSize(keyHeight, keyWidth,
+                attr.mLetterHeightRatio, attr.mLetterWidthRatio, mLetterSize);
+        mLabelSize = selectTextSize(keyHeight, keyWidth,
+                attr.mLabelRatio, attr.mLetterWidthRatio, mLabelSize);
         mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio, mLargeLetterSize);
         mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio, mHintLetterSize);
         mShiftedLetterHintSize = selectTextSize(keyHeight,
@@ -130,11 +130,8 @@ public final class KeyDrawParams {
         return newParams;
     }
 
-    private static int selectTextSizeFromDimensionOrRatio(final int keyHeight, final int keyWidth,
-            final int dimens, final float heightRatio, final float widthRatio, final int defaultDimens) {
-        if (ResourceUtils.isValidDimensionPixelSize(dimens)) {
-            return dimens;
-        }
+    private static int selectTextSize(final int keyHeight, final int keyWidth,
+            final float heightRatio, final float widthRatio, final int defaultDimens) {
         if (ResourceUtils.isValidFraction(heightRatio) && ResourceUtils.isValidFraction(widthRatio)) {
             return (int)Math.min (keyHeight * heightRatio, keyWidth * widthRatio);
         }

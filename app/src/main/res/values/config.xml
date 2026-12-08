@@ -49,7 +49,7 @@
     <dimen name="config_key_preview_width_lxx">0dp</dimen>
     <fraction name="config_key_preview_text_ratio">82%</fraction>
     <fraction name="config_key_letter_width_lxx">80%</fraction>
-    <fraction name="config_key_letter_ratio_lxx">55%</fraction>
+    <fraction name="config_key_letter_height_lxx">55%</fraction>
     <fraction name="config_key_large_letter_ratio_lxx">90%</fraction>
     <fraction name="config_key_label_ratio_lxx">34%</fraction>
     <fraction name="config_key_hint_letter_ratio_lxx">25%</fraction>
@@ -73,6 +73,6 @@
     <!-- config_key_bonus_height_5row is calculated to be the extra height necessary to keep the 5
          and 4 row keyboards' keys the same height. -->
     <fraction name="config_key_bonus_height_5row">9.194%p</fraction>
-    <fraction name="config_key_letter_ratio_5row">55%</fraction>
+    <fraction name="config_key_letter_height_5row">55%</fraction>
     <fraction name="config_key_shifted_letter_hint_ratio_5row">41%</fraction>
 </resources>
