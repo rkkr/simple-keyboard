@@ -27,6 +27,8 @@ import rkr.simplekeyboard.inputmethod.latin.utils.ResourceUtils;
 public final class KeyVisualAttributes {
     public final Typeface mTypeface;
 
+    public final float mIconWidthRatio;
+    public final float mIconHeightRatio;
     public final float mLetterWidthRatio;
     public final float mLetterHeightRatio;
     public final float mLabelRatio;
@@ -52,6 +54,8 @@ public final class KeyVisualAttributes {
 
     private static final int[] VISUAL_ATTRIBUTE_IDS = {
         R.styleable.Keyboard_Key_keyTypeface,
+        R.styleable.Keyboard_Key_keyIconWidth,
+        R.styleable.Keyboard_Key_keyIconHeight,
         R.styleable.Keyboard_Key_keyLetterWidth,
         R.styleable.Keyboard_Key_keyLetterHeight,
         R.styleable.Keyboard_Key_keyLabelRatio,
@@ -102,6 +106,10 @@ public final class KeyVisualAttributes {
             mTypeface = null;
         }
 
+        mIconWidthRatio = ResourceUtils.getFraction(keyAttr,
+                R.styleable.Keyboard_Key_keyIconWidth);
+        mIconHeightRatio = ResourceUtils.getFraction(keyAttr,
+                R.styleable.Keyboard_Key_keyIconHeight);
         mLetterWidthRatio = ResourceUtils.getFraction(keyAttr,
                 R.styleable.Keyboard_Key_keyLetterWidth);
         mLetterHeightRatio = ResourceUtils.getFraction(keyAttr,

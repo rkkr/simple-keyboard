@@ -48,6 +48,8 @@
     <dimen name="config_key_preview_height_lxx">122dp</dimen>
     <dimen name="config_key_preview_width_lxx">0dp</dimen>
     <fraction name="config_key_preview_text_ratio">82%</fraction>
+    <fraction name="config_key_icon_width_lxx">70%</fraction>
+    <fraction name="config_key_icon_height_lxx">50%</fraction>
     <fraction name="config_key_letter_width_lxx">80%</fraction>
     <fraction name="config_key_letter_height_lxx">55%</fraction>
     <fraction name="config_key_large_letter_ratio_lxx">90%</fraction>
