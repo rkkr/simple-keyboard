@@ -255,7 +255,7 @@
         <attr name="keyLetterWidth" format="fraction" />
         <!-- Max size of the text for one letter keys measured in the proportion of key height. -->
         <attr name="keyLetterHeight" format="fraction" />
-        <!-- Size of the text for keys with multiple letters measured in the proportion of key height. -->
+        <!-- Size of the text for keys with multiple letters measured in the proportion of single letter key text. -->
         <attr name="keyLabelRatio" format="fraction" />
         <!-- Large size of the text for one letter keys, in the proportion of key height. -->
         <attr name="keyLargeLetterRatio" format="fraction" />
