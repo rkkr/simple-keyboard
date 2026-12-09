@@ -19,8 +19,8 @@
 
 package rkr.simplekeyboard.inputmethod.keyboard;
 
-import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
 
@@ -34,6 +34,7 @@ import rkr.simplekeyboard.inputmethod.latin.common.Constants;
 import rkr.simplekeyboard.inputmethod.latin.common.CoordinateUtils;
 import rkr.simplekeyboard.inputmethod.latin.define.DebugFlags;
 import rkr.simplekeyboard.inputmethod.latin.settings.Settings;
+import rkr.simplekeyboard.inputmethod.latin.settings.SettingsValues;
 
 public final class PointerTracker implements PointerTrackerQueue.Element {
     private static final String TAG = PointerTracker.class.getSimpleName();
@@ -68,7 +69,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
     // Parameters for pointer handling.
     private static PointerTrackerParams sParams;
-    private static int sPointerStep = (int)(10.0 * Resources.getSystem().getDisplayMetrics().density);
+    private static final int sPointerStep = 10;
 
     private static final ArrayList<PointerTracker> sTrackers = new ArrayList<>();
     private static final PointerTrackerQueue sPointerTrackerQueue = new PointerTrackerQueue();
@@ -590,26 +591,29 @@ public final class PointerTracker implements PointerTrackerQueue.Element {
 
     private void onMoveEventInternal(final int x, final int y, final long eventTime) {
         final Key oldKey = mCurrentKey;
+        final SettingsValues settings = Settings.getInstance().getCurrent();
 
-        if (oldKey != null && oldKey.getCode() == Constants.CODE_SPACE && Settings.getInstance().getCurrent().mSpaceSwipeEnabled) {
+        if (oldKey != null && oldKey.getCode() == Constants.CODE_SPACE && settings.mSpaceSwipeEnabled) {
             //Pointer slider
-            int steps = (x - mStartX) / sPointerStep;
-            final int swipeIgnoreTime = Settings.getInstance().getCurrent().mKeyLongpressTimeout / MULTIPLIER_FOR_LONG_PRESS_TIMEOUT_IN_SLIDING_INPUT;
+            final int pointerStep = settings.mDensityDpi * sPointerStep / DisplayMetrics.DENSITY_DEFAULT;
+            int steps = (x - mStartX) / pointerStep;
+            final int swipeIgnoreTime = settings.mKeyLongpressTimeout / MULTIPLIER_FOR_LONG_PRESS_TIMEOUT_IN_SLIDING_INPUT;
             if (steps != 0 && mStartTime + swipeIgnoreTime < System.currentTimeMillis()) {
                 mCursorMoved = true;
-                mStartX += steps * sPointerStep;
+                mStartX += steps * pointerStep;
                 sListener.onMoveCursorPointer(steps);
             }
             return;
         }
 
-        if (oldKey != null && oldKey.getCode() == Constants.CODE_DELETE && Settings.getInstance().getCurrent().mDeleteSwipeEnabled) {
+        if (oldKey != null && oldKey.getCode() == Constants.CODE_DELETE && settings.mDeleteSwipeEnabled) {
             //Delete slider
-            int steps = (x - mStartX) / sPointerStep;
+            final int pointerStep = settings.mDensityDpi * sPointerStep / DisplayMetrics.DENSITY_DEFAULT;
+            int steps = (x - mStartX) / pointerStep;
             if (steps != 0) {
                 sTimerProxy.cancelKeyTimersOf(this);
                 mCursorMoved = true;
-                mStartX += steps * sPointerStep;
+                mStartX += steps * pointerStep;
                 sListener.onMoveDeletePointer(steps);
             }
             return;
