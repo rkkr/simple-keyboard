@@ -91,8 +91,7 @@ public final class KeyDrawParams {
 
         mLetterSize = selectTextSize(keyHeight, keyWidth,
                 attr.mLetterHeightRatio, attr.mLetterWidthRatio, mLetterSize);
-        mLabelSize = selectTextSize(keyHeight, keyWidth,
-                attr.mLabelRatio, attr.mLetterWidthRatio, mLabelSize);
+        mLabelSize = selectTextSize(keyHeight, attr.mLabelRatio, mLabelSize);
         mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio, mLargeLetterSize);
         mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio, mHintLetterSize);
         mShiftedLetterHintSize = selectTextSize(keyHeight,
