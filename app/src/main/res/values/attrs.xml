@@ -251,12 +251,14 @@
             <enum name="italic" value="2" />
             <enum name="boldItalic" value="3" />
         </attr>
-        <!-- Size of the text for one letter keys. If specified as fraction, the text size is
-             measured in the proportion of key height. -->
-        <attr name="keyLetterSize" format="dimension|fraction" />
-        <!-- Size of the text for keys with multiple letters. If specified as fraction, the text
-             size is measured in the proportion of key height. -->
-        <attr name="keyLabelSize" format="dimension|fraction" />
+        <attr name="keyIconWidth" format="fraction" />
+        <attr name="keyIconHeight" format="fraction" />
+        <!-- Max size of the text for one letter keys measured in the proportion of key width. -->
+        <attr name="keyLetterWidth" format="fraction" />
+        <!-- Max size of the text for one letter keys measured in the proportion of key height. -->
+        <attr name="keyLetterHeight" format="fraction" />
+        <!-- Size of the text for keys with multiple letters measured in the proportion of key height. -->
+        <attr name="keyLabelRatio" format="fraction" />
         <!-- Large size of the text for one letter keys, in the proportion of key height. -->
         <attr name="keyLargeLetterRatio" format="fraction" />
         <!-- Size of the text for hint letter (= one character hint label), in the proportion of

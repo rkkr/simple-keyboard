@@ -91,17 +91,12 @@ public final class ResourceUtils {
     public static int getKeyboardBottomOffset(final Resources res,
             final SettingsValues settingsValues) {
         return res.getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT
-                ? (int)(settingsValues.mBottomOffsetPortrait * res.getDisplayMetrics().density)
+                ? settingsValues.mBottomOffsetPortrait
                 : 0;
     }
 
     public static boolean isValidFraction(final float fraction) {
         return fraction >= 0.0f;
-    }
-
-    // {@link Resources#getDimensionPixelSize(int)} returns at least one pixel size.
-    public static boolean isValidDimensionPixelSize(final int dimension) {
-        return dimension > 0;
     }
 
     public static float getFraction(final TypedArray a, final int index, final float defValue) {
