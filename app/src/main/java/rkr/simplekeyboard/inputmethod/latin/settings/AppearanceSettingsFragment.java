@@ -151,7 +151,7 @@ public final class AppearanceSettingsFragment extends SubScreenFragment {
                 if (value < 0) {
                     return res.getString(R.string.settings_system_default);
                 }
-                return res.getString(R.string.abbreviation_unit_dp, value);
+                return res.getString(R.string.abbreviation_unit_px, value);
             }
 
             @Override

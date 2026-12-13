@@ -55,7 +55,7 @@
     <integer name="config_keyboar_height_step">5</integer>
 
     <!-- Bottom offset -->
-    <integer name="config_max_bottom_offset_portrait">100</integer>
+    <integer name="config_max_bottom_offset_portrait">200</integer>
     <integer name="config_min_bottom_offset_portrait">0</integer>
     <integer name="config_bottom_offset_step">1</integer>
 </resources>
