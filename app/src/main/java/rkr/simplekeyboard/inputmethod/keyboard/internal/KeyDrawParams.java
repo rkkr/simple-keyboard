@@ -19,6 +19,7 @@ package rkr.simplekeyboard.inputmethod.keyboard.internal;
 
 import android.graphics.Typeface;
 
+import rkr.simplekeyboard.inputmethod.latin.settings.SettingsValues;
 import rkr.simplekeyboard.inputmethod.latin.utils.ResourceUtils;
 
 public final class KeyDrawParams {
@@ -49,6 +50,8 @@ public final class KeyDrawParams {
 
     public int mAnimAlpha;
 
+    private float mFontScale = SettingsValues.DEFAULT_SIZE_SCALE;
+
     public KeyDrawParams() {}
 
     private KeyDrawParams(final KeyDrawParams copyFrom) {
@@ -78,9 +81,17 @@ public final class KeyDrawParams {
         mHintLabelOffCenterRatio = copyFrom.mHintLabelOffCenterRatio;
 
         mAnimAlpha = copyFrom.mAnimAlpha;
+        mFontScale = copyFrom.mFontScale;
     }
 
-    public void updateParams(final int keyHeight, final int keyWidth, final KeyVisualAttributes attr) {
+    public void updateParams(final int keyHeight, final int keyWidth,
+            final KeyVisualAttributes attr) {
+        updateParams(keyHeight, keyWidth, mFontScale, attr);
+    }
+
+    public void updateParams(final int keyHeight, final int keyWidth, final float fontScale,
+            final KeyVisualAttributes attr) {
+        mFontScale = fontScale;
         if (attr == null) {
             return;
         }
@@ -90,14 +101,17 @@ public final class KeyDrawParams {
         }
 
         mLetterSize = selectTextSize(keyHeight, keyWidth,
-                attr.mLetterHeightRatio, attr.mLetterWidthRatio, mLetterSize);
-        mLabelSize = selectTextSize(keyHeight, attr.mLabelRatio, mLabelSize);
-        mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio, mLargeLetterSize);
-        mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio, mHintLetterSize);
+                attr.mLetterHeightRatio, attr.mLetterWidthRatio, mLetterSize, fontScale);
+        mLabelSize = selectTextSize(keyHeight, attr.mLabelRatio, mLabelSize, fontScale);
+        mLargeLetterSize = selectTextSize(keyHeight, attr.mLargeLetterRatio, mLargeLetterSize,
+                fontScale);
+        mHintLetterSize = selectTextSize(keyHeight, attr.mHintLetterRatio, mHintLetterSize,
+                fontScale);
         mShiftedLetterHintSize = selectTextSize(keyHeight,
-                attr.mShiftedLetterHintRatio, mShiftedLetterHintSize);
-        mHintLabelSize = selectTextSize(keyHeight, attr.mHintLabelRatio, mHintLabelSize);
-        mPreviewTextSize = selectTextSize(keyHeight, attr.mPreviewTextRatio, mPreviewTextSize);
+                attr.mShiftedLetterHintRatio, mShiftedLetterHintSize, fontScale);
+        mHintLabelSize = selectTextSize(keyHeight, attr.mHintLabelRatio, mHintLabelSize, fontScale);
+        mPreviewTextSize = selectTextSize(keyHeight, attr.mPreviewTextRatio, mPreviewTextSize,
+                fontScale);
 
         mTextColor = selectColor(attr.mTextColor, mTextColor);
         mTextInactivatedColor = selectColor(attr.mTextInactivatedColor, mTextInactivatedColor);
@@ -130,17 +144,18 @@ public final class KeyDrawParams {
     }
 
     private static int selectTextSize(final int keyHeight, final int keyWidth,
-            final float heightRatio, final float widthRatio, final int defaultDimens) {
+            final float heightRatio, final float widthRatio, final int defaultDimens,
+            final float fontScale) {
         if (ResourceUtils.isValidFraction(heightRatio) && ResourceUtils.isValidFraction(widthRatio)) {
-            return (int)Math.min (keyHeight * heightRatio, keyWidth * widthRatio);
+            return (int)(Math.min(keyHeight * heightRatio, keyWidth * widthRatio) * fontScale);
         }
         return defaultDimens;
     }
 
     private static int selectTextSize(final int keyHeight, final float ratio,
-            final int defaultSize) {
+            final int defaultSize, final float fontScale) {
         if (ResourceUtils.isValidFraction(ratio)) {
-            return (int)(keyHeight * ratio);
+            return (int)(keyHeight * ratio * fontScale);
         }
         return defaultSize;
     }
