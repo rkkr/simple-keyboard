@@ -228,7 +228,7 @@ public final class Settings extends BroadcastReceiver implements SharedPreferenc
     }
 
     public static boolean readUseOnScreenKeyboard(final SharedPreferences prefs) {
-        return prefs.getBoolean(PREF_USE_ON_SCREEN, false);
+        return prefs.getBoolean(PREF_USE_ON_SCREEN, true);
     }
 
     public static boolean readEnableImeSwitch(final SharedPreferences prefs) {
