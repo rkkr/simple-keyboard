@@ -6,8 +6,8 @@ android {
         compileSdk 37
         minSdkVersion 24
         targetSdkVersion 37
-        versionCode 151
-        versionName "6.10"
+        versionCode 152
+        versionName "6.11"
     }
     buildTypes {
         release {
