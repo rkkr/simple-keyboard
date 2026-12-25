@@ -38,9 +38,11 @@ import java.util.HashSet;
 import rkr.simplekeyboard.inputmethod.R;
 import rkr.simplekeyboard.inputmethod.compat.PreferenceManagerCompat;
 import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyDrawParams;
+import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyPreviewView;
 import rkr.simplekeyboard.inputmethod.keyboard.internal.KeyVisualAttributes;
 import rkr.simplekeyboard.inputmethod.latin.common.Constants;
 import rkr.simplekeyboard.inputmethod.latin.settings.Settings;
+import rkr.simplekeyboard.inputmethod.latin.settings.SettingsValues;
 import rkr.simplekeyboard.inputmethod.latin.utils.TypefaceUtils;
 
 public class KeyboardView extends View {
@@ -60,6 +62,7 @@ public class KeyboardView extends View {
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     protected int mCustomColor = 0;
     protected KeyboardTheme mTheme;
+    protected float mFontScale = SettingsValues.DEFAULT_SIZE_SCALE;
 
     // The maximum key label width in the proportion to the key width.
     private static final float MAX_LABEL_RATIO = 0.90f;
@@ -137,9 +140,15 @@ public class KeyboardView extends View {
         mKeyboard = keyboard;
         final int keyHeight = keyboard.mMostCommonKeyHeight;
         final int keyWidth = keyboard.mMostCommonKeyWidth;
-        mKeyDrawParams.updateParams(keyHeight, keyWidth, mKeyVisualAttributes);
-        mKeyDrawParams.updateParams(keyHeight, keyWidth, keyboard.mKeyVisualAttributes);
         final SharedPreferences prefs = PreferenceManagerCompat.getDeviceSharedPreferences(getContext());
+        final float fontScale = Settings.readKeyboardFontScale(
+                prefs, SettingsValues.DEFAULT_SIZE_SCALE);
+        if (fontScale != mFontScale) {
+            mFontScale = fontScale;
+            KeyPreviewView.clearTextCache();
+        }
+        mKeyDrawParams.updateParams(keyHeight, keyWidth, mFontScale, mKeyVisualAttributes);
+        mKeyDrawParams.updateParams(keyHeight, keyWidth, mFontScale, keyboard.mKeyVisualAttributes);
         mCustomColor = Settings.readKeyboardColor(prefs, getContext());
         mTheme = Settings.getKeyboardTheme(getContext());
         invalidateAllKeys();
@@ -153,6 +162,10 @@ public class KeyboardView extends View {
      */
     public Keyboard getKeyboard() {
         return mKeyboard;
+    }
+
+    public float getFontScale() {
+        return mFontScale;
     }
 
     protected float getVerticalCorrection() {
