@@ -55,6 +55,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     // TODO: The following {@link KeyboardTextsSet} should be in {@link KeyboardLayoutSet}.
     private final KeyboardTextsSet mKeyboardTextsSet = new KeyboardTextsSet();
 
+    private int mDensityDpi;
     private KeyboardTheme mKeyboardTheme;
     private Context mThemeContext;
 
@@ -87,18 +88,15 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void onConfigurationChanged() {
-        mKeyboardTheme = KeyboardTheme.getKeyboardTheme(mLatinIME);
-        mThemeContext = new ContextThemeWrapper(mLatinIME, mKeyboardTheme.mStyleId);
-        KeyboardLayoutSet.onKeyboardThemeChanged();
-        if (mKeyboardView != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            // Live color pallet reloading doesn't work, need to rerender the View
-            mLatinIME.setInputView(onCreateInputView());
-        }
+        mThemeContext = null;
+        updateKeyboardTheme();
     }
 
     private boolean updateKeyboardThemeAndContextThemeWrapper(final Context context,
             final KeyboardTheme keyboardTheme) {
-        if (mThemeContext == null || !keyboardTheme.equals(mKeyboardTheme)) {
+        final int densityDpi = Settings.getInstance().getCurrent().mDensityDpi;
+        if (mThemeContext == null || !keyboardTheme.equals(mKeyboardTheme) || densityDpi != mDensityDpi) {
+            mDensityDpi = densityDpi;
             mKeyboardTheme = keyboardTheme;
             mThemeContext = new ContextThemeWrapper(context, keyboardTheme.mStyleId);
             KeyboardLayoutSet.onKeyboardThemeChanged();

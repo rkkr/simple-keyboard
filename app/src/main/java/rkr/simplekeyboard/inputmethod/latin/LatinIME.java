@@ -304,15 +304,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onConfigurationChanged(final Configuration conf) {
-        SettingsValues settingsValues = mSettings.getCurrent();
-        if (settingsValues.mHasHardwareKeyboard != Settings.readHasHardwareKeyboard(conf)) {
-            // If the state of having a hardware keyboard changed, then we want to reload the
-            // settings to adjust for that.
-            // TODO: we should probably do this unconditionally here, rather than only when we
-            // have a change in hardware keyboard configuration.
-            loadSettings();
-        }
-
+        loadSettings();
         mKeyboardSwitcher.onConfigurationChanged();
 
         super.onConfigurationChanged(conf);
@@ -383,6 +375,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         // Switch to the null consumer to handle cases leading to early exit below, for which we
         // also wouldn't be consuming gesture data.
         final KeyboardSwitcher switcher = mKeyboardSwitcher;
+        final MainKeyboardView oldKeyboardView = switcher.getMainKeyboardView();
         switcher.updateKeyboardTheme();
         final MainKeyboardView mainKeyboardView = switcher.getMainKeyboardView();
         // If we are starting input in a different text field from before, we'll have to reload
@@ -416,8 +409,9 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             return;
         }
 
+        final boolean viewChanged = mainKeyboardView != oldKeyboardView;
         final boolean inputTypeChanged = !currentSettingsValues.isSameInputType(editorInfo);
-        final boolean isDifferentTextField = !restarting || inputTypeChanged;
+        final boolean isDifferentTextField = !restarting || inputTypeChanged || viewChanged;
 
         // The EditorInfo might have a flag that affects fullscreen mode.
         // Note: This call should be done by InputMethodService?
