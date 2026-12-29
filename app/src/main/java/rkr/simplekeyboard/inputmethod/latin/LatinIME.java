@@ -437,7 +437,8 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         }
 
         if (isDifferentTextField ||
-                !currentSettingsValues.hasSameOrientation(getResources().getConfiguration())) {
+                currentSettingsValues.mDisplayOrientation != getResources().getConfiguration().orientation ||
+                currentSettingsValues.mDensityDpi != getResources().getConfiguration().densityDpi) {
             loadSettings();
         }
         if (isDifferentTextField) {
